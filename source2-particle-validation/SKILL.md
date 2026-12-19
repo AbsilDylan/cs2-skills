@@ -3,89 +3,28 @@ name: source2-particle-validation
 description: "Validate CS2 particles with the native compiler, compiled-property readback, resource closure and PET/game observations; keep runtime and visual evidence separate."
 ---
 
-# Validate CS2 particle effects
+# Validate CS2 Particle Effects
 
-Tie observations to the authored sources and installed game build. A build
-number dates a check; it does not restrict the skill to that version. Keep
-four independent results: **compilation**, **property retention**, **runtime
-behavior**, and **visual appearance**. Passing one does not pass the others.
-Use Python 3.10+ standard library and an installed CS2 Workshop Tools compiler.
-An optional Source 2 Viewer CLI can capture binary readback text.
+Keep four evidence layers strictly independent—passing one never implies another: **compilation**, **property retention**, **runtime behavior**, and **visual appearance**. Build numbers date observations; they are not a version allowlist.
 
-## Choose the necessary evidence
+## Reference Map
 
-- For compiler acceptance or build failures, read
-  [native-compilation.md](references/native-compilation.md), including its
-  guidance for CS2 updates and existing authorized addons.
-- For ignored properties, compiled imports, or suspected defaults, read
-  [compiled-readback.md](references/compiled-readback.md).
-- For motion, editable CPs, material appearance, or game-versus-editor
-  discrepancies, read [visual-validation.md](references/visual-validation.md).
-- For reproducible historical findings and their version limits, read
-  [observed-evidence.md](references/observed-evidence.md). Historical observations
-  guide probes; they do not establish the currently installed build's behavior.
+- [native-compilation.md](references/native-compilation.md): `compile_native.py` commands, budgets, CS2 updates, authorized addons, `--viewer-cli` capture.
+- [compiled-readback.md](references/compiled-readback.md): ignored fields, compiled imports, omitted defaults vs dropped keys.
+- [visual-validation.md](references/visual-validation.md): motion, live CPs, material appearance, PET vs in-game discrepancies.
+- [cs2-runtime-factory-compatibility.md](references/cs2-runtime-factory-compatibility.md): `Function ... not found while loading particle system` (`C_INIT_RandomRotation`, `C_INIT_RandomAlpha`, `C_INIT_RandomTrailLength` -> use `C_INIT_InitFloat`).
+- [observed-evidence.md](references/observed-evidence.md): historical build-scoped findings for probe guidance only.
 
-## Compile a concrete source package
+## Compile Safely In An Isolated Addon
 
-Run [scripts/compile_native.py](scripts/compile_native.py) with explicit
-absolute `--cs2-root`, `--source-root`, and `--work-root` paths. Use `--plan`
-first to inspect its inventory without writing or launching tools, then run
-the same command without `--plan`. Supply `--effect-root` when checking a
-complete effect. The source folder must preserve resource-relative paths.
-The helper stages a fresh addon, compiles textures before dependent assets,
-and records logs, identity, hashes, failures and fresh outputs. It never
-reuses an existing addon or deletes assets.
+Run [scripts/compile_native.py](scripts/compile_native.py) (Python 3.10+ stdlib + installed CS2 Workshop Tools) with absolute `--cs2-root`, `--source-root` (preserving resource-relative paths), `--work-root`, and `--effect-root`:
 
-Read the compiler reference for a complete command, budgets, external
-dependency limitations and optional `--viewer-cli` capture. A successful run
-still leaves property retention and native visual/runtime behavior unverified.
+1. Run `--plan` first to audit the staged inventory without writing files or invoking tools.
+2. Re-run without `--plan`: stages a fresh isolated addon, compiles textures before dependent assets, rejects symlinks/existing destinations, and logs commands, hashes, warnings, and outputs without touching other addons or game configs.
 
-## Establish the target
+## Verification Rules
 
-Identify the user's target game/addon, original source root, effect root, child
-systems, and requested verification. Inspect the installed game identity and
-compiler before choosing flags. Preserve the authored sources separately from
-compiled output and record their digests. A public schema or DWARF snapshot
-from another revision is type/layout evidence, not a native behavior oracle.
-
-Use a fresh isolated addon for compilation when that fits the requested task.
-Resolve destination paths, reject links/redirected paths, and fail if an audit
-destination already exists. Do not change another addon, game configuration,
-launch option, or published Workshop item to complete an isolated test.
-Compilation inside a new addon is not an operating-system sandbox.
-
-Close the authored child graph before compiling. Inventory external
-materials, textures, models and other resources separately. Compiler acceptance
-does not establish that those dependencies exist, ship, render, or belong to
-the target game's Workshop closure.
-
-## Verify the claim being made
-
-For a property, choose a controlled nondefault input and inspect the compiled
-readback before interpreting an absent field. Check exact field spelling,
-provider shape, enum and component stage. Preserve valid native features when
-an inspection tool lacks support; obtain a compatible decoder or mark the
-property check unresolved.
-
-For CP behavior, verify the relevant index, position, orientation, and timing.
-Test a nonzero CP as well as CP 0, moving or rotating it in the intended
-environment. Record whether changing it affects newly spawned particles,
-existing particles, children, or an attraction target. A serialized CP index
-proves an accepted reference, not a working attachment or live-update rule.
-
-Keep failures and raw logs. Fix a diagnosed source or dependency issue before
-repeating the same run. If the required compiler, decoder, or official visual
-surface is unavailable, finish the independent checks and report the exact
-missing evidence. Artwork images and decoder text do not substitute for a
-native visual test.
-
-## Deliver evidence
-
-Report the source/build identity, native command and exit status, fresh output
-digests, warnings, readback result, and any observed CP/visual behavior. Mark
-unexecuted checks explicitly. Keep portable reports free of absolute user
-paths; retain detailed local log locations separately when useful.
-
-Never conclude “all properties work” from exit code 0. Unknown fields can be
-silently dropped; defaults can disappear; valid compiled particles can remain
-invisible in the intended game scene.
+1. **Close dependencies explicitly:** compile the full child graph and inventory external materials, textures, and models separately—compiler exit 0 never proves Workshop closure.
+2. **Prove property retention with nondefault controls:** unknown keys are silently dropped while default keys may be stripped; verify with a known nondefault value in fresh readback. Never delete valid native properties just because a decoder lacks support.
+3. **Prove live CP behavior:** test both CP 0 and nonzero CPs under translation, rotation, and post-emission movement; distinguish effects on newly spawned particles, living particles, children, and attractors.
+4. **Report exact evidence & gaps:** deliver build/source digests, command/exit status, fresh output hashes, warnings, readback, runtime factory log check, and observed PET/in-game behavior. Mark unrun checks explicitly and keep portable reports free of absolute local user paths.

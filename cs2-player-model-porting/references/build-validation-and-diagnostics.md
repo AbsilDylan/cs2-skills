@@ -188,6 +188,7 @@ Unknown or incompatible redistribution rights must set distribution status to
 | Private weapon pose disappears after cosmetic selection | final pawn model path differs from the private-root variant | late appearance assignment overwrote graph selection | route the exact role/model mapping through the appearance resolver with `$cs2-animgraph2-authoring`; preserve the approved mesh |
 | Bullets pass through | compiled hitbox set missing | physics shapes mistaken for hitboxes | add and audit official hitbox contract |
 | Player stays standing after death | masses zero or joints absent | incomplete compiled PHYS | author/recompile a compatible physics contract from a current reference; never redistribute a donor PHYS payload |
+| Client crashes on respawn or model swap after death | custom cloth/jiggle bone index exceeds active ragdoll skeleton bone count | incompatible cloth chain during client ragdoll teardown | keep cloth bone indices within the active ragdoll skeleton contract or bake/remove incompatible cloth chains before dynamic model swaps |
 | Model is correct at rest but bad in motion | bind or transition defect | validation stopped too early | run isolated stress poses and game animations |
 
 Return to the [completion gate](../SKILL.md#completion-gate). Technical success

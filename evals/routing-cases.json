@@ -126,10 +126,10 @@
     "not_expected_skills": ["cs2-ag2-npc-runtime", "cs2-animgraph2-authoring", "cs2-player-model-porting", "source2-particle-authoring", "source2-particle-schema", "source2-particle-behavior", "source2-particle-control-points", "source2-particle-materials", "source2-particle-validation", "source2-particle-reference-research"]
   },
   {
-    "id": "unsupported-new-npc-graph-authoring",
-    "prompt": "Create a completely new non-weapon NPC VNMGraph and VNMClip state machine from scratch, without an existing compiled graph contract.",
-    "expected_skills": [],
-    "not_expected_skills": ["cs2-ag2-npc-runtime", "cs2-animgraph2-authoring", "cs2-player-model-porting", "cs2-server-npc-runtime", "source2-particle-authoring", "source2-particle-schema", "source2-particle-behavior", "source2-particle-control-points", "source2-particle-materials", "source2-particle-validation", "source2-particle-reference-research"]
+    "id": "animgraph-greenfield-npc-graph",
+    "prompt": "Author a new server-owned NPC CNmGraphDocument and VNMClip state machine from scratch against the current CS2 compiler profile.",
+    "expected_skills": ["cs2-animgraph2-authoring"],
+    "not_expected_skills": ["cs2-server-npc-runtime", "cs2-ag2-npc-runtime", "cs2-player-model-porting", "source2-particle-authoring", "source2-particle-schema", "source2-particle-behavior", "source2-particle-control-points", "source2-particle-materials", "source2-particle-validation", "source2-particle-reference-research"]
   },
   {
     "id": "weapon-charge-without-spinup",

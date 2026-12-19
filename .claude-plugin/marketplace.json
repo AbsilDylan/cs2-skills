@@ -4,12 +4,12 @@
   "owner": {
     "name": "AbsilDylan"
   },
-  "description": "Evidence-driven AI skills for current Counter-Strike 2 community-server asset workflows.",
+  "description": "Evidence-driven cross-AI skills for Counter-Strike 2 community-server NPCs, AnimGraph2 authoring, player-model porting, and native Source 2 particles.",
   "plugins": [
     {
       "name": "cs2-skills",
       "displayName": "CS2 Agent Skills",
-      "description": "Build server NPC gameplay, inspect AG2 presentation, author weapon/item animation and native particle effects, and port player-character assets.",
+      "description": "Build server NPC gameplay, inspect and drive AG2 presentation, author weapon/item/NPC AnimGraph2 graphs and native particle effects, and port player-character assets.",
       "source": "./",
       "repository": "https://github.com/AbsilDylan/cs2-skills",
       "strict": false,

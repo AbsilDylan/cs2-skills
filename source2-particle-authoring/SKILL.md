@@ -3,126 +3,40 @@ name: source2-particle-authoring
 description: "Create and revise native CS2 particle effects from prompts: layered VPCF, providers, control points, resources and native validation."
 ---
 
-# Source 2 particle authoring
+# Source 2 Particle Authoring
 
-Turn the user's intent into editable native CS2 assets: a root `.vpcf`, its
-children, required resources and a concise CP/validation contract. Use CS2 by
-default. If the user names another Source 2 game, retain that target and verify
-its own schema/toolchain before reusing CS2-specific fields.
+Turn visual intent into editable native CS2 assets: a root `.vpcf`, child systems, owned resources, and a concise CP/validation contract. Default to CS2; if another Source 2 game is requested, verify its schema and toolchain first. Open only the references needed—query the JSON catalogues on demand rather than loading them into context.
 
-Start from this workflow and open only the references needed by the effect.
-The large JSON catalogues are queryable data, not instructions to load into
-context. [What the bundled evidence proves](references/evidence-map.md)
-explains their provenance and the difference between a known field and a tested
-behavior.
+## Reference Map
 
-## Decide the effect, then author it
+| Need | Reference |
+|---|---|
+| Composition, quality tiers, particle population budgets | [planning.md](references/planning.md) |
+| Smoke, fire, beam, model-fragment, animated-mesh swarm, attraction recipes | [composition-recipes.md](references/composition-recipes.md) |
+| Native VPCF syntax/provider distinctions & common pitfalls | [native-contracts.md](references/native-contracts.md) |
+| What bundled data and native checks actually prove | [evidence-map.md](references/evidence-map.md) |
+| Manual compilation/validation handoff | [delivery.md](references/delivery.md) |
+| Starting example evidence and limits | [example-evidence.md](references/example-evidence.md) |
 
-Establish the intended in-game use and installed CS2 toolchain from available
-context. Keep the user's chosen renderer, visual intent and attachment rules.
-A newer s&box layout or a matching class name does not establish that CS2
-implements the same behavior.
+## Workflow
 
-Translate the brief into a short plan: emission trigger/duration, scale,
-silhouette, motion, color/alpha over time, independent layers, attachments/CPs,
-resource choices and performance budget. Use reasonable stated defaults for
-minor artistic choices. Ask only when a missing fact changes the deliverable.
-For composition, quality tiers and population estimates, read
-[the planning workflow](references/planning.md). For actionable smoke, fire,
-beam, model-fragment, animated-mesh swarm and attraction starting points, read
-[the composition recipes](references/composition-recipes.md).
+1. **Plan before writing:** establish target game/toolchain, emission trigger/duration, scale, silhouette, motion, color/alpha curves, independent child layers, CP/attachment contract, resource choices, and particle budget. Ask only when a missing fact changes the deliverable.
+2. **Author native `.vpcf` directly:** use child systems whenever layers need independent timing, population, motion, renderer, or material behavior. Preserve unknown fields when editing existing files; never silently replace requested mesh/model geometry with a billboard sprite.
+3. **Query exact schema contracts before introducing unfamiliar fields:** use `$source2-particle-schema` (run from its skill directory) to search classes, discover fields in pages (`--limit 20`, follow `next_offset`), and batch exact `--field` contracts:
+   ```sh
+   python scripts/schema_catalog.py search --module particles --kind class --contains Render --limit 20
+   python scripts/schema_discover.py --module particles --class C_OP_RenderSprites --contains texture --limit 20
+   python scripts/schema_catalog.py query --module particles --class C_OP_RenderSprites --field m_vecTexturesInput
+   ```
+   Follow declared class/enum dependencies; do not load `catalogue.md` or whole-class summaries for routine effects.
+4. **CS2 runtime factory guard:** **never** emit `C_INIT_RandomRotation`, `C_INIT_RandomAlpha`, or `C_INIT_RandomTrailLength` in CS2 effects—CS2 refuses them at runtime even when reflection or `resourcecompiler.exe` accepts them. Use `C_INIT_InitFloat` with a typed `m_InputValue` provider (see `$source2-particle-validation` for the CS2 runtime factory note).
+5. **Define CPs, dependencies & clean shipping boundaries:**
+   - Specify every CP's index, role, coordinate space, writer, readers, and update cadence (consult `$source2-particle-control-points` / `$source2-particle-behavior` for complex rigs).
+   - Deliver all authored children and list every material/texture/model dependency with origin/status (never invent plausible Valve asset paths; use `$source2-particle-materials` for owned textures/flipbooks/VMATs).
+   - Keep PET test drivers separate from the production root so shipping files pull only the production dependency graph.
+6. **Compile & report exact evidence:** compile with the target toolchain (`$source2-particle-validation` or [delivery.md](references/delivery.md)) and report root asset, editable sources, CP/resource contracts, completed checks, and remaining unverified visual/runtime gaps. Never treat exit code 0 or reflection as visual proof.
 
-Author native text `.vpcf` documents directly. Use child systems when layers
-need independent timing, population, motion, resources or renderer behavior.
-There is no class whitelist: emitters, initializers, operators, forces,
-constraints, pre-emission controls, providers and renderers come from the target
-engine's actual capabilities. Preserve unknown fields when editing an existing
-effect. Choose the actual native component or resource pipeline needed by the
-request; the starting examples do not define the available feature set.
+## Starting Assets
 
-Before introducing unfamiliar native fields, enums or providers, inspect local
-target-game schema and suitable legally available sources. Read
-[native authoring contracts](references/native-contracts.md) for the distinctions
-that prevent plausible-looking but incorrect VPCF. If available, use the sibling
-`source2-particle-schema` skill for targeted evidence lookup, or inspect the
-same evidence manually. For efficient discovery, run the following from the
-installed schema skill directory, then query the fields actually being authored:
-
-```sh
-python scripts/schema_catalog.py search --module particles --kind class --contains Render --limit 20
-python scripts/schema_discover.py --module particles --class C_OP_RenderSprites --contains texture --limit 20
-python scripts/schema_catalog.py query --module particles --class C_OP_RenderSprites --field m_vecTexturesInput
-```
-
-Batch exact fields from one class by repeating `--field`; the response shares
-provenance rather than repeating a whole record for each lookup. Keep full
-field contracts for the chosen properties and use discovery pages to choose
-the next ones. Do not read all class JSONs or all specialist references for an
-ordinary effect.
-
-Follow declared class/enum dependencies returned by exact field queries.
-Class search and field discovery are pages: continue with `--offset` when
-`next_offset` is present. Discovery defaults to 20 fields (maximum 100), showing
-compact type labels and declaring/inherited identities. This explicitly partial
-view omits full type trees, metadata and defaults; obtain exact field contracts
-before authoring. Reserve the full `catalogue.md` and whole-class `--summary`
-for reviews that need them and set a deliberate context/output budget with
-`--max-output-bytes`. Full queries remain available when necessary.
-Without the optional schema skill, inspect the corresponding native editor,
-schema dump or lawful CS2 source directly. Reflection proves layout/type
-information, not runtime equations or visual fidelity.
-
-## Keep the effect connected
-
-Describe CP ownership, initial values, coordinate space, update cadence and
-which systems consume each CP. Model orientation, sprite facing and volumetric
-appearance are separate choices; do not silently substitute a billboard for
-requested mesh geometry. Use `source2-particle-control-points` or
-`source2-particle-behavior` when available for deeper work; the essential
-contracts are also covered in the reference above.
-
-Deliver every newly authored child and declare material, texture, model,
-snapshot and other dependencies with their origin/status. Verify existing
-paths rather than inventing a plausible game asset name. If new materials or
-textures are needed, author them or retain an explicit unresolved dependency
-and explain its effect. The sibling `source2-particle-materials` skill is useful
-when installed, but is not a prerequisite to writing VPCF.
-
-Keep the production root separate from any PET demonstration driver. A helper
-that moves CP0, supplies test parameter values or adds a scale actor is an
-editor test fixture; the game caller must supply the production contract.
-Select shipping files from the production root's dependency graph, including
-source imports and native compiled references.
-
-## Iterate against the actual target
-
-Build IDs date evidence; they are not a supported-version allowlist. Reuse
-established contracts after updates, investigating relevant changes or
-regressions rather than refreshing every reference or repeating every probe.
-
-Check source structure and resource closure, then compile with the target game's
-official tools when available and authorized. Recompile after source changes.
-Treat compiler acceptance and PET/in-game observation as different evidence.
-Use `source2-particle-validation` when available, or follow the manual handoff in
-[delivery and validation](references/delivery.md). Preserve native functionality
-throughout iteration, including unfamiliar classes and nested provider fields.
-
-Report the root asset, editable sources, CP/resource requirements, completed
-checks and the specific remaining uncertainty. Do not claim that every visual
-request is guaranteed by generated syntax, reflected fields or compilation.
-If the target genuinely lacks a requested feature, explain the evidenced gap
-and propose an implementation that preserves the intent as closely as possible.
-
-## Starting asset
-
-For a small structural starting point, copy the original
-[layered impact sources](assets/layered-impact/particles/skill_examples/layered_impact/root.vpcf)
-and both sibling child files. The example is a seed for editing, not a feature
-ceiling. Read [its evidence and limitations](references/example-evidence.md)
-before describing its native validation or appearance.
-
-For an example with owned textures and a two-point CP contract, read
-[cyan tether](assets/cyan-tether/README.md). It includes four native particle
-sources, three original RGBA images and three VTEX definitions, compiled and
-read back without source repairs. Native motion and pixels
-remain unverified; use its source tree as an editable example, not a visual oracle.
+- **Minimal layered seed:** [layered impact root.vpcf](assets/layered-impact/particles/skill_examples/layered_impact/root.vpcf) + sibling children (see [example-evidence.md](references/example-evidence.md)).
+- **Two-point CP + owned RGBA/VTEX example:** [cyan tether](assets/cyan-tether/README.md) (compile- and readback-checked; runtime motion/pixels unverified).
