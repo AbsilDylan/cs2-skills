@@ -40,22 +40,28 @@ Create the body with the framework's normal entity manager and set the equivalen
 classname=prop_dynamic_override
 model=<compiled model resource>
 use_animgraph=1
-AnimateOnServer=1
 animgraph2_identifier=<exact ModelDoc-authored identifier, when required>
 ```
 
-Set graph-related keyvalues before spawn. Omit `animgraph2_identifier` only
-when the model contract and a positive control prove that its empty/default
-identifier resolves correctly; never invent `worldmodel` or another key. Read
-back the controller's actual identifier during the materialization diagnostic.
+Set graph-related keyvalues before spawn: `CDynamicProp` defaults to legacy
+`eSequence` unless `use_animgraph=1` is supplied, and server-side AG2
+evaluation requires `m_bAnimGraphUpdateEnabled = true` (plus `animgraph_enable`
+enabled) after spawn. Omit `animgraph2_identifier` only when the model contract
+and a positive control prove that its empty/default identifier resolves
+correctly; never invent `worldmodel` or another key. Read back the controller's
+actual identifier during the materialization diagnostic.
 
 Dispatch exactly once. In particular, verify whether the framework's
 synchronous spawn helper already dispatches before calling a separate
 `DispatchSpawn` function.
 
-Do not add the legacy Source 1 `animate_every_frame` key: current CS2 FGD
-metadata does not define it, so treating it as a required Source 2 control can
-hide the real controller/materialization failure.
+Do not rely on legacy Source 1 `animate_every_frame` or `AnimateOnServer`
+keyvalues as a substitute for `m_bAnimGraphUpdateEnabled`: current CS2
+`CDynamicProp` metadata does not use `animate_every_frame`, and server AG2
+tick updates are gated by the resolved animation algorithm (`eAnimGraph2`) plus
+`m_bAnimGraphUpdateEnabled`. Similarly, `SetAnimation` / `SetAnimationLooping`
+/ `SetDefaultAnimation` inputs drive `eSequence` playback (and reset playback
+rate to `1.0`) rather than AnimGraph2 control parameters.
 
 Then set collision, solidity, scale, origin, angles, health, team, ownership, and networking through supported entity/schema APIs.
 

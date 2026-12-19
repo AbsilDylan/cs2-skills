@@ -22,9 +22,14 @@ that proxy, its coordinates, or its timings for other weapons.
 | --- | --- |
 | World weapon entity | Entity model plus unified-model metadata, skeleton, physics and attachment compatibility |
 | Owner's weapon object | Client-resolved VData model and weapon skeleton; a server `SetModel` alone does not establish this route |
-| First-person hands | Active player model's named `hudmodel` private root, observed weapon variation and final IK |
-| Third-person player pose | Active player model's default/named `worldmodel` roots, action and locomotion branches |
-| Moving weapon parts | Secondary weapon tracks in the character clips and matching model/VData skeleton |
+| First-person hands | Active player model's named `hudmodel` private root (`viewmodel.vnmgraph` -> branch -> variation matching `weapon_type`) and final IK — **not** solely the weapon VMDL |
+| Third-person player pose | Active player model's default/named `worldmodel` roots routed by `weapon_type` (`m_szAnimClass` else `m_szName`) and `weapon_category` (`m_WeaponType`) |
+| Moving weapon parts | `m_secondaryAnimations` tracks in the character clips and matching model/VData skeleton |
+
+**1P vs 3P customization boundary:**
+- **Reuse stock 3P on any stock agent:** assign your custom weapon model a stock VData class (e.g., `weapon_knife_tactical`, `weapon_m249`) so every stock agent executes stock 3P swings/holds on your mesh.
+- **Custom 3P poses (new swing, spell cast, two-handed hold):** require private player `worldmodel` roots (graph-only agent variants) because 3P animations live in the player animgraph.
+- **Custom 1P animations:** in current AG2 CS2, 1P hands live in the player model's `hudmodel` graph (`m_secondaryAnimations` drives moving weapon parts). Custom 1P swings work across stock agents only via an addon-wide global VData/graph override (`scripts/weapons.vdata` / `m_szWorldModelAg2Override`, as used in standalone Workshop maps); per-player server plugins cannot scope global VData to a single player and require private agent `hudmodel` roots instead.
 
 For a native proxy, retain its observed client identity. The M249 case needed
 matching presentation values under both native VData keys, `14` and

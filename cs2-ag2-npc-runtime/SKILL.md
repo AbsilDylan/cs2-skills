@@ -1,172 +1,57 @@
 ---
 name: cs2-ag2-npc-runtime
-description: "Diagnose and drive CS2 AnimGraph2 NPC presentation: graph contracts, controllers, typed parameters, Linux signatures, and Workshop delivery. Excludes gameplay AI/nav/combat and asset authoring."
+description: "Diagnose and drive CS2 AnimGraph2 NPC presentation: graph contracts, controllers, typed parameters, Linux signatures, and Workshop delivery. Excludes gameplay AI and asset authoring."
 ---
 
 # CS2 AnimGraph2 NPC Runtime
 
-Operate a server-authoritative NPC around an existing AnimGraph2 model, discover the graph's real control contract, drive its supported parameters, and validate it on a clean Counter-Strike 2 client.
+Inspect an existing Counter-Strike 2 AnimGraph2 NPC model, materialize its `CBaseAnimGraphController`, drive typed parameters safely from the server, and validate on a clean Workshop client.
 
-Use this skill for NPCs represented by `prop_dynamic_override` or another model entity with a `CBaseAnimGraphController`. Server-side AnimGraph2 parameter writes only reach server-owned entities like these: player pawn and first-person HUD-arms graphs recompute their parameters on the client from networked state, so weapon or item presentation goes through `cs2-animgraph2-authoring` instead. It owns animation presentation, not general NPC gameplay. Use `cs2-server-npc-runtime` for entity ownership, targeting, AI, navigation, collision movement, combat, scaling, and cleanup; use `cs2-player-model-porting` for character asset porting; and use `cs2-animgraph2-authoring` for first-person/third-person weapon or item graph authoring. Combine skills only when the request genuinely spans their boundaries.
+**Scope boundaries:**
+- **This skill:** server-owned model entities (`prop_dynamic_override`, etc.) carrying a `CBaseAnimGraphController`—graph contract extraction, controller materialization, Linux typed parameter bridge, and Workshop closure.
+- **Not player pawns / 1P viewmodels:** client recomputes player and HUD-arms parameters from networked state; route weapon/item presentation to `$cs2-animgraph2-authoring`.
+- **Not NPC gameplay or asset authoring:** route AI/NAV/collision/combat/lifecycle to `$cs2-server-npc-runtime` and character mesh/rig/ragdoll porting to `$cs2-player-model-porting`.
 
 ## Non-Negotiable Rules
 
-1. Inspect the compiled graph before inventing parameter names or animation states.
-2. Separate resource visibility from runtime materialization. `Resident` does not prove that a graph definition or graph instance exists.
-3. Diagnose `primary`, `definition`, and `instance` in that order.
-4. Write parameters through engine functions with the exact discovered type. Never write graph, node, controller, or CModel memory directly, including in staging.
-5. Keep behavior state server-authoritative and make animation a deterministic projection of that state.
-6. Resolve signatures through the selected framework's strict module/gamedata API, revalidate after every CS2 update, and fail closed. Never patch `libserver.so`.
-7. Validate from the downloaded Workshop addon on a clean client. Loose files are only an explicit A/B test.
-8. Do not redistribute extracted Valve or third-party compiled assets. Keep decompilation outputs local.
-9. Run every native graph getter/setter on the server game thread. Never call entity-native functions from timers, networking callbacks, or worker threads directly.
-10. Validate native probes first on an isolated, non-player staging server with a watchdog and an independently reachable restart path.
-11. Bind deferred work to an entity identity plus generation/serial. Revalidate lifetime immediately before every native call.
-12. Treat addon configuration edits as explicit operations: obtain approval, back up and hash the original, show the diff, and provide a tested restoration path.
-13. Never breadth-first/depth-first scan arbitrary process pointers or infer parameters from allocation order, addresses, vtable proximity, or readable pages.
-14. `AcceptInput` is generic entity-I/O dispatch, not an animation backend. A verified animation input such as `SetAnimation` with an exact model-published sequence label is a separate fallback; it does not materialize or drive missing AG2 parameters.
-15. Reacquire named schema fields, controller, definition, and graph instance at use time. Never retain a raw graph/node pointer across frames or controller rematerialization.
-16. Keep reverse-engineering commands outside the distributed production plugin and disabled by default.
-17. Do not bundle extracted Valve or third-party models. A path-only native-model control is acceptable only when the example clearly states that no assets are distributed and users must supply a lawful complete resource closure.
+1. **Inspect before guessing:** decompile `.vnmgraph_c` before naming any parameter, valid ID value, or transition.
+2. **Diagnose in strict order:** `Resident` != materialized. Verify `primary` -> `definition` -> `instance` sequentially.
+3. **Never write raw memory or patch `libserver.so`:** drive parameters strictly through verified engine functions with exact discovered types; never scan arbitrary pointers or retain raw graph/node pointers across frames.
+4. **Game thread + lifetime guards:** marshal every native getter/setter onto the server game thread and revalidate handle/serial, deletion state, native pointer, controller, and instance immediately before calling.
+5. **Strict uniqueness & fail-closed:** resolve signatures through the framework's gamedata/module API (unique match + `GetFunctionRange` entry check + live Bool/Float/ID probe); disable native writes cleanly if any check fails.
+6. **Keep Vector/Target diagnostic-only** unless a calling convention and setter are independently proven for the exact build; never coerce them through Bool/Float/ID setters.
+7. **`AcceptInput` (`SetAnimation`) is not AG2:** baked sequence inputs operate on legacy `eSequence` fallback (resetting playback rate to `1.0`) and never materialize or drive missing AG2 parameters.
+8. **Stage safely & validate cleanly:** run deep probes first on an isolated non-player server with a watchdog; require explicit approval + backup/hash/diff/restore before editing `gameinfo.gi`; validate from the downloaded Workshop VPK on a clean client; never redistribute extracted Valve/third-party assets.
 
 ## Choose The Investigation Branch
 
-Classify the current failure before changing code:
-
-| Observation | Meaning | Next reference |
+| Observation | Diagnosis | Next reference |
 |---|---|---|
-| Need parameter names, types, transitions, clips, or event timing | The graph contract is unknown | [graph-inspection.md](references/graph-inspection.md) |
-| Model is visible but static; `primary=0`, `definition=0`, `instance=0` | Failure is before AG2 materialization | [entity-and-controller.md](references/entity-and-controller.md) |
-| `primary!=0`, `definition=0` | Runtime chose a graph resource but failed to resolve its definition | [packaging-and-validation.md](references/packaging-and-validation.md) |
-| `definition!=0`, `instance=0` | Definition exists but no `CNmGraphInstance` was created | [entity-and-controller.md](references/entity-and-controller.md) |
-| Instance exists but states are wrong or static | Parameter type/value/state-machine issue | [behavior-and-animation.md](references/behavior-and-animation.md) |
-| Managed API cannot set AG2 parameters on Linux | A small native call bridge may be required | [linux-parameter-bridge.md](references/linux-parameter-bridge.md) |
-| Works locally but fails for a clean Workshop client | Missing published root or incomplete resource closure | [packaging-and-validation.md](references/packaging-and-validation.md) |
-| Need targeting, planning, navmesh, collision movement, combat, damage, lifecycle, or crowd scaling | This is general NPC gameplay | Use `cs2-server-npc-runtime` |
+| Need parameter names, types, valid IDs, transitions, clips, or events | Graph contract unknown | [graph-inspection.md](references/graph-inspection.md) |
+| Model visible but static (`primary=0`, `definition=0`, `instance=0`) | Failure before AG2 materialization | [entity-and-controller.md](references/entity-and-controller.md) |
+| `primary!=0`, `definition=0` | Graph chosen but definition failed to resolve | [packaging-and-validation.md](references/packaging-and-validation.md) |
+| `definition!=0`, `instance=0` | Definition loaded but `CNmGraphInstance` missing | [entity-and-controller.md](references/entity-and-controller.md) |
+| Instance exists but pose is wrong or static | Parameter type/value/FSM mapping issue | [behavior-and-animation.md](references/behavior-and-animation.md) |
+| Managed API cannot write AG2 parameters on Linux | Need native typed parameter bridge | [linux-parameter-bridge.md](references/linux-parameter-bridge.md) |
+| Works locally but static on a clean Workshop client | Missing addon root or incomplete VPK closure | [packaging-and-validation.md](references/packaging-and-validation.md) |
+| Need AI, NAV, collision movement, combat, or lifecycle | Gameplay runtime scope | Use `$cs2-server-npc-runtime` |
 
 ## Choose The Framework Integration
 
-- **ModSharp:** use the maintained [ModSharp AG2 NPC example](examples/modsharp-ag2-npc-example/) and read [linux-parameter-bridge.md](references/linux-parameter-bridge.md). Prefer `IGameData.Register/GetAddress/Unregister`, ModSharp entity wrappers, and its game-frame hooks. Do not replace those APIs with framework-neutral pseudocode.
-- **Another framework:** preserve the engine ABI, typed-parameter checks, game-thread rule, entity-lifetime guards, strict uniqueness, and fail-closed behavior, but translate them to that framework's documented module scanner, gamedata, entity, and scheduling APIs. Do not pretend ModSharp types are portable.
-- **Unknown framework:** provide the engine-level contract and ask for the exact framework/version before producing callable integration code. Never invent EKV, spawning, timer, signature, or native-call APIs.
-
-The bundled example is the concrete reference implementation for this skill,
-not a requirement that every user adopt ModSharp. Its gamedata names are
-private readable aliases, not claimed Valve C++ symbols.
+- **ModSharp:** start from [examples/modsharp-ag2-npc-example](examples/modsharp-ag2-npc-example/) and [linux-parameter-bridge.md](references/linux-parameter-bridge.md) (`IGameData.Register/GetAddress/Unregister`, `GetFunctionRange`, ModSharp wrappers/frame hooks). Its gamedata keys are private aliases, not Valve symbols.
+- **Other frameworks:** preserve the engine ABI, strict uniqueness, game-thread rule, lifetime guards, and fail-closed policy using that framework's documented APIs.
+- **Unknown framework:** provide the engine-level contract and ask for the framework/version before emitting callable integration code.
 
 ## End-To-End Workflow
 
-### 1. Establish provenance and a control
+1. **Pin provenance & control:** record source/CS2 builds, asset paths, and one native CS2 positive control (e.g., chicken) using the same entity class. Label claims `static-observed`, `runtime-proven`, `inferred`, or `unverified`.
+2. **Extract graph contract:** decompile `.vnmgraph_c` (`scripts/summarize_vnmgraph.py` for first pass, then verify transitions manually) into a table of Bool/Float/ID/Vector/Target parameters, valid IDs, clips, loop flags, and events.
+3. **Close the resource tree:** verify model, graph, skeleton, every reachable clip, secondary skeleton, material, texture, particle child, and soundevent exist in the **downloaded Workshop VPK** (not just local loose files).
+4. **Spawn & prove the ladder:** spawn `prop_dynamic_override` (never `info_target` as body) with `use_animgraph=1` and `m_bAnimGraphUpdateEnabled=true` per [entity-and-controller.md](references/entity-and-controller.md); log `primary -> definition -> instance` after spawn and a short deferred tick.
+5. **Wire typed bridge (if needed):** resolve `GetType` + Bool/Float/ID setters via strict gamedata, convert names/IDs through `MakeGlobalSymbol` (`tier0`), probe live types before enabling writes, and disable cleanly on any mismatch.
+6. **Project server state deterministically:** map `Spawning -> Idle -> Moving -> Windup -> Attacking -> Recovery -> Dead` to local forward/strafe velocity, proven IDs, and pulsed action booleans (keep one-shot durations server-side so idle writers never stomp them).
+7. **Validate all 8 layers:** static closure -> runtime model entry -> `primary/definition/instance` nonzero -> live typed probe -> visual state playback -> remote observer sync -> clean Workshop VPK only -> broken-signature fail-closed canary.
 
-- Record the source game's build, CS2 client/server build, platform, model path, graph path, skeleton path, clips, particles, materials, and sounds.
-- Pick one native CS2 model that already materializes AG2 through the same entity class. A chicken is a useful control when available.
-- Preserve an evidence label for every conclusion: `static-observed`, `runtime-proven`, `inferred`, or `unverified`.
+## Deliverables
 
-### 2. Inspect the compiled graph
-
-- Decompile the `.vnmgraph_c` with a current Source 2 resource viewer.
-- Enumerate control parameter names and derive each Bool, Float, ID, Vector, or Target type from its control-node definition.
-- Follow state-machine conditions, comparisons, ID values, clip data slots, loop flags, graph events, referenced graphs, and skeleton dependencies.
-- Produce a graph contract table before implementing AI.
-- Use `scripts/summarize_vnmgraph.py` as a first-pass report generator, then verify important transitions by hand.
-
-Read [graph-inspection.md](references/graph-inspection.md) for the exact fields and an explicitly unverified table-shape example.
-
-### 3. Build and package the complete resource closure
-
-- Prefer recompilation from editable source when possible.
-- Include the model, graph, skeleton, every reachable clip, secondary skeleton, material, texture, particle child, soundevent manifest, and sound dependency.
-- Preserve valid normalized resource paths and references. Treat path relocation as a compiled-resource rewrite, not a file move.
-- Preserve the model and graph's intended resource paths. If they use `animation/...`, inspect the addon's search paths. Do not edit `gameinfo.gi` without explicit approval, a timestamped backup plus hash, a reviewed diff, and a verified restore procedure.
-- Inspect the downloaded VPK, not only the authoring tree.
-
-### 4. Spawn a real model entity
-
-Use `prop_dynamic_override` when it satisfies collision and networking
-requirements. Follow [entity-and-controller.md](references/entity-and-controller.md)
-for the exact model, graph identifier, server-animation, and spawn configuration.
-Set scale, collision, transform, team, health, and ownership through normal
-entity APIs. Do not use `info_target` as the animated body; it can remain a
-helper target.
-
-### 5. Prove controller materialization
-
-After creation and again after a short deferred interval, log:
-
-```text
-entity class and pointer
-model path and graph identifier key
-named-schema body/controller path
-primary graph resource ID
-graph definition handle/pointer
-graph instance pointer
-```
-
-Use defensive accessors and stop at the first invalid layer. Never dereference a guessed definition internals chain from a chat command. Run deep probes first on isolated staging, from a server-console-only command, while a watchdog and out-of-process restart path are available.
-
-### 6. Add the typed parameter bridge only if needed
-
-- Reuse a framework-provided typed AnimGraph setter when one exists and is verified for AG2.
-- On ModSharp, start from the bundled example rather than recreating a custom
-  profile loader or signature scanner. Its gamedata contains one strict Linux
-  signature for the type getter and each Bool, Float, and ID setter.
-- On another framework, adapt the same engine call contract to that framework's
-  supported resolver. Do not copy ModSharp registration or entity APIs.
-- Detect Vector and Target controls in the graph contract and runtime type getter, but report them as `diagnostic-only` until a setter and calling convention are independently proven for the exact build. Never coerce them through the three scalar setters.
-- Convert parameter names and ID values through the engine symbol/string-token facility expected by those functions.
-- Cache resolved functions only after strict signature resolution, function-entry validation, and a live typed probe.
-- Disable native animation writes when any signature is missing or ambiguous.
-- Marshal all calls onto the game thread and revalidate entity identity, generation/serial, native pointer, controller, and graph instance at call time.
-
-Read [linux-parameter-bridge.md](references/linux-parameter-bridge.md) before implementing unmanaged calls.
-
-### 7. Map behavior to graph parameters
-
-Keep gameplay states explicit, for example:
-
-```text
-Spawning -> Idle -> Moving -> Windup -> Attacking -> Recovery -> Dead
-```
-
-On each animation update:
-
-- derive local forward and strafe speed from world velocity;
-- set Bool/Float/ID air, health, speed, and time-scale controls at their required cadence;
-- set Vector/Target controls only through a separately verified framework/native API; otherwise leave them unsupported and expose that limitation in diagnostics;
-- set ID selectors only to values proven in the graph;
-- pulse action booleans on state entry, then clear them;
-- keep one-shot duration and recovery in server state rather than restarting the action every tick.
-
-Read [behavior-and-animation.md](references/behavior-and-animation.md) for formulas, transition rules, and lifecycle design.
-
-### 8. Validate in layers
-
-1. **Static resource:** model, graph, skeleton, and clips resolve without errors.
-2. **Runtime model:** the model publishes a matching AG2 entry.
-3. **Controller:** `primary`, `definition`, and `instance` become nonzero.
-4. **Parameters:** type getter reports expected Bool/Float/ID/Vector/Target types; only setters proven for that exact type and build are exercised.
-5. **Animation:** idle, locomotion, turns, attacks, reactions, and death are visually correct.
-6. **Networking:** remote clean clients see the same state.
-7. **Workshop:** the downloaded addon alone reproduces the result.
-8. **Update resilience:** an intentionally invalid signature disables the bridge without crashing.
-
-## Expected Deliverables
-
-Produce these artifacts for a complete NPC integration:
-
-- a provenance and dependency manifest;
-- a graph contract table with parameter names, types, valid IDs, semantics, and update cadence;
-- a behavior-to-parameter mapping;
-- a resource closure and Workshop verification report;
-- a runtime diagnostic showing the `primary -> definition -> instance` ladder;
-- framework-native gamedata/signature metadata with its observation date,
-  recovery notes, uniqueness result, and runtime validation status;
-- a clean-client validation log and known limitations.
-
-## Reference Map
-
-- [graph-inspection.md](references/graph-inspection.md): decompile and read VNMGraph parameters, conditions, clips, and events; its historical parameter table is an unverified shape example only.
-- [entity-and-controller.md](references/entity-and-controller.md): entity choice, CModel lookup, controller materialization, and safe diagnostics.
-- [behavior-and-animation.md](references/behavior-and-animation.md): convert AI state, velocity, targeting, and one-shots into graph inputs.
-- [linux-parameter-bridge.md](references/linux-parameter-bridge.md): maintained ModSharp example, engine ABI, gamedata/factory semantics, other-framework adaptation, signature recovery, and fail-closed update policy.
-- [packaging-and-validation.md](references/packaging-and-validation.md): compile closure, addon roots, Workshop delivery, clean-client tests, and failure matrix.
+Record: provenance & dependency manifest, graph contract table, behavior-to-parameter map, `primary -> definition -> instance` diagnostic, gamedata/signature uniqueness & observation receipt, downloaded-VPK closure check, and clean-client validation results with explicit limitations.

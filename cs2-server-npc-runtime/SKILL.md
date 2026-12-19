@@ -5,143 +5,53 @@ description: "Design, audit, and debug server-authoritative CS2 NPC gameplay: li
 
 # CS2 Server NPC Runtime
 
-Build or review the gameplay runtime for a Counter-Strike 2 server-controlled NPC, independently of whether its presentation uses AnimGraph2, a verified named-sequence input, or no animation yet.
+Build or audit server-authoritative Counter-Strike 2 NPC gameplay independently of animation backend (AnimGraph2, a verified named-sequence input, or static body).
 
-Use this skill for entity ownership, perception, behavior planning, navigation, collision movement, attacks, damage, death, cleanup, performance, and update resilience. Combine it with `cs2-ag2-npc-runtime` only when an existing model's AnimGraph2 controller must be inspected or driven. Use `cs2-player-model-porting` for character geometry/rigging and `cs2-animgraph2-authoring` for weapon or item graph authoring.
+**Scope boundaries:**
+- **This skill:** entity ownership, identity, perception, behavior planning, NAV & collision movement, combat, death, cleanup, bounded scheduling, hot reload, and validation.
+- **`cs2-ag2-npc-runtime`:** inspecting an existing model's compiled AG2 graph, materializing `CBaseAnimGraphController`, or driving typed AG2 parameters.
+- **`cs2-player-model-porting` / `cs2-animgraph2-authoring`:** authoring character meshes/rigs or custom weapon/item/NPC AnimGraph2 graphs and clips.
 
-This portable contract distills reusable lifecycle/navigation mechanisms and
-engine/framework safety invariants. It is not bundled runtime proof: every new
-integration begins `unverified` and needs its own reproducible tests plus a
-current-build canary.
-
-The bundled C# file is a compilable design scaffold, not an operational ModSharp/CS2 plugin. It deliberately leaves framework entity creation, trace layers/groups, NAV adapters, resource paths, and native calls to the exact version-specific ports.
+The bundled C# file ([ServerNpcRuntimeSkeleton.cs](examples/ServerNpcRuntimeSkeleton.cs)) is a compilable framework-neutral design scaffold, not a drop-in plugin. Every new integration starts `unverified` until proven by unit tests and a current-build canary.
 
 ## Non-Negotiable Rules
 
-1. Keep health, targeting, movement intent, action timing, damage, and death server-authoritative. Animation is a projection of gameplay state.
-2. Separate immutable archetype/profile data from per-instance mutable state.
-3. Identify an entity by its full handle or index plus serial and a managed world generation. An entity index or cached wrapper alone is not identity.
-4. Make spawning transactional. Dispatch exactly once according to the framework contract; if any later setup step fails, clean up the partially created entity and every owned child/effect.
-5. Keep engine wrappers and traces on the game thread. Workers receive immutable value snapshots only, and completed work is applied behind world-, entity-, and request-generation guards.
-6. Treat world deactivation as a native-safety barrier: cancel managed work and forget wrappers without dereferencing, killing, restoring, or stopping them.
-7. Model attacks as `Windup -> Active -> Recovery`, with entry tokens and absolute deadlines. Revalidate target, range, faction, line of sight, and ownership at the impact point.
-8. Surface `NoNav`, `NoPath`, `Blocked`, `Stuck`, and `UnsupportedTraversal` to behavior. Keep pathfinding and motor outcomes distinct, then normalize them into behavior facts without erasing the source. Do not silently convert path failure into straight-line pursuit or teleport rescue.
-9. Use one collision hull contract for NAV eligibility, traces, local steering, and arrival. Publish at most one authoritative transform per movement tick.
-10. Use bounded work queues, cadence separation, per-agent jitter, LOD, and metrics. Never let a spawn/config value create unbounded entity, path, trace, or callback work.
-11. Make cleanup idempotent and explicit for bodies, children, timers, sounds, particles, pending paths, planner actions, and extension callbacks. Bound retries and retain an actionable failed state on exhaustion.
-12. Isolate extension and event callbacks. One sensor, modifier, or listener exception must not abort the host frame or accidentally let native damage through.
-13. Never retain raw native graph/node pointers across frames or write guessed offsets. Resolve build-scoped signatures uniquely and fail closed.
-14. `AcceptInput` is generic entity-I/O dispatch, not AG2 control. A verified animation input with an exact baked sequence label is only a separate presentation fallback. Route real AG2 work to `cs2-ag2-npc-runtime`.
-15. Do not redistribute extracted Valve or third-party monster models in a public example. Use a user-owned/permitted asset, and keep native CS2 models only as local positive controls.
+1. **Server authority:** health, targeting, movement intent, action timing, damage, and death live in server state; animation is only a projection.
+2. **Separate static vs mutable data:** keep immutable archetype profiles apart from per-instance runtime state.
+3. **Real identity:** identify entities by full handle (index + serial) plus a managed world generation—never a raw entity index or cached wrapper.
+4. **Transactional spawn:** one dispatch owner; any failure rolls back the entity and every owned child/effect.
+5. **Game-thread engine isolation:** keep engine wrappers and traces on the game thread. Workers receive immutable value snapshots only and commit behind world-, entity-, and request-generation guards.
+6. **World teardown barrier:** on world deactivation, cancel managed work and forget native wrappers without dereferencing, killing, restoring, or stopping them.
+7. **Deterministic combat:** model attacks as `Windup -> Active -> Recovery` with entry tokens and absolute deadlines; revalidate target, range, faction, LOS, and ownership at impact.
+8. **Typed failure facts:** surface `NoNav`, `NoPath`, `Blocked`, `Stuck`, and `UnsupportedTraversal` distinctly to behavior; never silently turn path failure into straight-line pursuit or teleport rescue.
+9. **Single hull & single publish:** share one collision hull contract across NAV eligibility, sweeps, steering, and arrival; publish at most one authoritative transform per movement tick.
+10. **Bounded work & isolation:** cap pending requests, traces, and spawn counts; stagger cadences with jitter and LOD; isolate extension/event callbacks so one exception never aborts the frame or leaks unintended native damage.
+11. **Idempotent cleanup:** explicitly release bodies, children, timers, sounds, particles, pending paths, planner actions, and listeners with bounded retries.
+12. **Native & provenance safety:** `AcceptInput` is generic entity-I/O dispatch, not AG2 control (a verified named-sequence input is only a separate fallback); never retain raw graph/node pointers across frames, write guessed offsets, or redistribute extracted Valve/third-party models.
 
 ## Choose The Work Branch
 
 | Need or symptom | Primary reference |
 |---|---|
-| Design the host, entity identity, state ownership, scheduling, reload, or teardown | [architecture-lifecycle-and-scheduling.md](references/architecture-lifecycle-and-scheduling.md) |
-| Select a NAV source, find routes, implement a collision motor, or diagnose stuck/fall/step behavior | [navigation-and-locomotion.md](references/navigation-and-locomotion.md) |
-| Implement perception, attacks, damage, death, or animation projection | [perception-combat-and-presentation.md](references/perception-combat-and-presentation.md) |
-| Audit another NPC repository or plan layered validation | [review-and-validation.md](references/review-and-validation.md) |
-| Need a small framework-neutral C# shape to adapt | [minimal-runtime-blueprint.md](references/minimal-runtime-blueprint.md) and [ServerNpcRuntimeSkeleton.cs](examples/ServerNpcRuntimeSkeleton.cs) |
-| Existing model is visible but AG2 is static or its parameters cannot be set | Use `cs2-ag2-npc-runtime` |
+| Host architecture, entity identity, spawn rollback, generations, scheduling, hot reload, teardown | [architecture-lifecycle-and-scheduling.md](references/architecture-lifecycle-and-scheduling.md) |
+| NAV provenance, typed path results, hull sweeps, steps, falls, sliding, async path workers | [navigation-and-locomotion.md](references/navigation-and-locomotion.md) |
+| Perception, attack FSMs, safe damage, death, AG2/sequence projection, bones | [perception-combat-and-presentation.md](references/perception-combat-and-presentation.md) |
+| Repository audit checklist, layered validation gates, production readiness | [review-and-validation.md](references/review-and-validation.md) |
+| Framework-neutral C# blueprint to adapt to your server API | [minimal-runtime-blueprint.md](references/minimal-runtime-blueprint.md) & [ServerNpcRuntimeSkeleton.cs](examples/ServerNpcRuntimeSkeleton.cs) |
+| Existing model is visible but AG2 is static or parameters cannot be set | Use `cs2-ag2-npc-runtime` |
 
 ## End-To-End Workflow
 
-### 1. Freeze The Runtime Contract
+1. **Freeze the contract:** record CS2 build, server platform, framework commit, map/NAV provenance, tick rate, entity class, hull, model rights, factions, animation strategy, target NPC count, and evidence labels (`static-observed`, `runtime-proven`, `inferred`, `unverified`).
+2. **Define ownership & spawn transaction:** separate archetype profile, instance state, entity handle + world generation, resource owners, active cleanup vs world-forget behavior, and per-frame caps.
+3. **Wire the unidirectional pipeline:**
+   `game-thread observations -> perception/threat snapshot -> behavior/action FSM -> path request/result -> collision-checked motor -> combat impact transaction -> animation/effects projection`
+4. **Model explicit lifecycle states:**
+   `Materializing -> Spawning -> Idle <-> Moving -> AttackWindup -> AttackActive -> AttackRecovery -> Dead -> Removed` (plus `Falling`/`Stunned` interrupts and typed failure results).
+5. **Schedule bounded work:** stagger perception, replanning, and route refreshes; run immutable graph search on bounded workers with request coalescing; measure deadlines in real seconds rather than hardcoding `64`.
+6. **Project presentation:** drive typed AG2 parameters (via `$cs2-ag2-npc-runtime`), a verified named-sequence fallback, or static body + effects; protect spawn/attack/reaction/death one-shots from locomotion writers.
+7. **Validate in layers:** pure state/path/damage/cleanup unit tests -> fake-port rollback/unload tests -> isolated server entity/collision/trace tests -> two-NPC and multi-NPC budget tests -> round reset/map change/hot reload/slot-reuse tests -> clean Workshop client test (when shipping custom assets) -> fail-closed signature canary.
 
-Record the CS2 build, server platform, framework version/commit, map and NAV provenance, tick rate, entity class, model rights, collision hull, teams/factions, health rules, capabilities, animation strategy, resource closure, and expected NPC count.
+## Deliverables
 
-Label conclusions as `static-observed`, `runtime-proven`, `inferred`, or `unverified`. Do not turn reverse-engineering evidence into a permanent API claim.
-
-### 2. Define Ownership Before Spawning
-
-Specify:
-
-- one immutable profile per archetype;
-- one state object per spawned instance;
-- a full entity identity plus world generation;
-- owners for timers, path requests, particles, sounds, and child entities;
-- active cleanup versus world-teardown forget behavior;
-- maximum counts and per-frame budgets.
-
-Then implement a spawn transaction with one dispatch owner and a rollback path for every step.
-
-### 3. Separate Decision, Route, Motor, Combat, And Presentation
-
-Use an explicit pipeline:
-
-```text
-game-thread observations
-  -> perception/threat snapshot
-  -> behavior decision and action state
-  -> path request/result
-  -> collision-checked motor
-  -> combat impact transaction
-  -> animation/effects projection
-```
-
-Do not let an animation clip decide whether damage occurred, let a pathfinder move an entity, or let a movement fallback hide a planner failure.
-
-### 4. Implement State And Failure Results
-
-Include lifecycle states such as:
-
-```text
-Materializing -> Spawning -> Idle <-> Moving
-Moving/Idle -> AttackWindup -> AttackActive -> AttackRecovery
-Any live state -> Falling or Stunned
-Any live state -> Dead -> Removed
-```
-
-Return typed route/motor/action results instead of booleans. Behavior must be able to react to an invalid target, missing NAV, unreachable goal, obstruction, unsupported ledge, expired async result, lost controller, or failed presentation without conflating them.
-
-### 5. Schedule Bounded Work
-
-- Observe and move on the game thread.
-- Stagger perception, replanning, and route refreshes.
-- Run immutable graph search on bounded workers when it is material.
-- Cap pending requests and coalesce superseded work per NPC.
-- Apply results only when world generation, entity identity, request serial, age, and target drift still pass.
-- Use measured seconds or the actual tick interval; do not bake `64` into gameplay deadlines.
-
-### 6. Project Presentation
-
-Choose one adapter:
-
-- typed AG2 parameters from a discovered graph contract;
-- verified named-sequence input fallback;
-- static body plus effects during early gameplay tests.
-
-The adapter may fail without corrupting gameplay. Protect spawn, attack, reaction, and death one-shots from an idle/locomotion writer. Route AG2 controller materialization, signatures, parameter types, and Workshop closure to `cs2-ag2-npc-runtime`.
-
-### 7. Validate In Layers
-
-1. Pure state-machine, path-policy, damage, and cleanup tests.
-2. Spawn/rollback/unload tests with fake ports.
-3. Isolated server test for entity, collision, traces, and native adapters.
-4. Two-NPC and crowd tests with route and trace budgets.
-5. Round reset, map change, hot reload, disconnect/slot reuse, and entity-index reuse tests.
-6. Clean Workshop client presentation test when the NPC publishes custom client resources; otherwise record this layer as `not-applicable`.
-7. Current-build canary where invalid signatures disable only the affected native feature.
-
-Read [review-and-validation.md](references/review-and-validation.md) for the audit matrix and evidence gates.
-
-## Expected Deliverables
-
-- runtime/profile/state contract and explicit ownership table;
-- lifecycle and action state diagrams;
-- NAV/hull provenance and route/motor capability matrix;
-- bounded scheduling and performance budget;
-- behavior-to-combat and behavior-to-presentation mappings;
-- spawn rollback, active cleanup, and world-forget procedures;
-- build/version/signature receipt for every native bridge;
-- automated smoke tests plus an isolated-server and clean-client report;
-- known limitations, especially unsupported traversal and presentation fallbacks.
-
-## Reference Map
-
-- [architecture-lifecycle-and-scheduling.md](references/architecture-lifecycle-and-scheduling.md): layer boundaries, entity identity, spawn transactions, generations, scheduling, extensions, and teardown.
-- [navigation-and-locomotion.md](references/navigation-and-locomotion.md): NAV provenance, path result semantics, hull-compatible movement, steps, falls, sliding, and worker application.
-- [perception-combat-and-presentation.md](references/perception-combat-and-presentation.md): atomic perception, action FSMs, safe damage, death, AG2/sequence projection, and bones.
-- [review-and-validation.md](references/review-and-validation.md): severity-led review checklist, runtime gates, failure matrix, and production readiness.
-- [minimal-runtime-blueprint.md](references/minimal-runtime-blueprint.md): how to adapt the bundled framework-neutral code without inventing framework APIs.
+Produce only what the task needs: runtime/ownership contract, lifecycle & action diagrams, NAV/hull capability matrix, scheduling budgets, combat & presentation mappings, rollback/cleanup procedures, build-scoped native receipts, and layered test/canary evidence with explicit limitations.

@@ -3,15 +3,20 @@ name: source2-particle-control-points
 description: "Author and diagnose native CS2 particle control points, transforms, providers, attachment drivers and child bindings using offline typed contracts."
 ---
 
-# Native particle control points
+# Native Particle Control Points
 
-Describe the requested effect as an effect-specific CP contract: index, role, value kind, coordinate space, external driver, internal writer, readers and update timing. CP0 and CP1 have **no universal endpoint convention**. Indices 0–63 identify CP slots; some selector properties separately support sentinel values such as `-1`, which must be interpreted per property. A CP used as a scalar/vector data channel is not simultaneously a geometric endpoint unless the graph explicitly intends that coupling.
+Define every effect's explicit CP contract: index (`0..63`, plus per-property sentinels like `-1`), role, value kind (transform vs scalar/vector data), coordinate space, external driver, internal writer, readers, and update cadence. **CP0 and CP1 have no universal endpoint convention**—never overload a geometric endpoint with scalar data unless explicitly designed that way.
 
-Read [input-contract.md](references/input-contract.md) for native typed inputs, rotations and real driver configuration. Read [patterns.md](references/patterns.md) for beams, distance controls, animation and children. Read [corpus-evidence.md](references/corpus-evidence.md) for provenance and the distinction between observed serialized fields and reflected declarations.
+## Reference Map
 
-## Look up the exact native contract
+- [input-contract.md](references/input-contract.md): native typed inputs, rotations, and real driver configs.
+- [patterns.md](references/patterns.md): beams, distance controls, animation, and child CP mappings.
+- [native-classes.md](references/native-classes.md): selecting CP/transform/provider/path class families.
+- [corpus-evidence.md](references/corpus-evidence.md): provenance and serialized-vs-reflected boundaries.
 
-This folder is self-contained. Python 3 standard library is sufficient; no game, network or other checkout is required for lookup. Run from this skill directory, or pass the script's absolute path:
+## Offline Typed Contract Lookup (Python 3 stdlib)
+
+Run from this skill directory or via absolute path (embedded CS2 snapshot: 213 classes, 62 enums, 5,249 fields):
 
 ```text
 python scripts/cp_contracts.py --list --contains ControlPoint --limit 100
@@ -22,16 +27,9 @@ python scripts/cp_contracts.py --module animationsystem --enum ParticleAttachmen
 python scripts/cp_contracts.py --verify
 ```
 
-The embedded CS2 snapshot includes 213 classes, 62 enums and 5,249 field occurrences: CP/transform/provider/path-related declarations and their declared-type dependencies. Fields include inherited declarations and full type trees, editor metadata and default sources/status. The catalogue is extensive within that explicit selection, not proof of every engine behavior or every build. Use exact `(module,name,field)` identities; similar names can have different types. Read [native-classes.md](references/native-classes.md) to select a family.
+## Authoring & Verification Rules
 
-## Author and verify
-
-- Preserve externally driven CPs. A pre-emission position writer can replace a game-provided target. Allocate derived outputs after checking all root/child readers and writer order.
-- Preserve native case and provider family. `m_TransformInput`, `m_transformInput`, `PF_TYPE_*`, `PVEC_TYPE_*` and `PT_TYPE_*` are distinct contracts. Never generate four quaternion components into a `QAngle` field or a float where a provider object is required.
-- A field missing from a compiled example can still be declared by the schema. Conversely, a field observed in an older compiled asset can be absent from the selected schema. Keep game/build/revision with both facts and verify retention in the target toolchain.
-- Distinguish static PET preview drivers from runtime entity/attachment binding. A saved preview configuration does not by itself establish an in-game attachment. Use the actual spawning API or entity configuration supported by the target integration; do not invent an API name.
-- Separate declaration/default evidence, serialized-asset evidence, compiler/readback evidence and observed native behavior. None substitutes for another. Missing tooling leaves an explicit unverified result; it does not justify removing valid native properties or inventing behavior.
-
-Deliver native VPCF source/patch, dependency names, the CP contract and a reproducible PET/CS2 setup. Test distinct endpoint/parameter values, a translated origin, a non-identity orientation, and motion after emission when requested. Verify compile logs and fresh compiled property readback, then test the actual effect and drivers. A distance value alone does not prove emissive brightness, a rope renderer alone does not define a beam, and a child reference alone does not define CP mapping.
-
-Validate the portable lookup with `python -m unittest discover -s scripts -p "test_*.py" -v`. These tests establish catalogue/query portability and typed invariants; native behavior still needs the scenarios in the pattern reference.
+1. **Protect external CPs:** verify root/child reader and writer order before allocating derived outputs—a pre-emission writer can overwrite a game-supplied target.
+2. **Preserve exact casing & provider families:** `m_TransformInput`, `m_transformInput`, `PF_TYPE_*`, `PVEC_TYPE_*`, and `PT_TYPE_*` are distinct; never write 4-component quaternions into `QAngle` or floats where a provider struct is required.
+3. **Separate PET preview drivers from runtime bindings:** a saved preview setup does not prove in-game entity/attachment binding. Use verified runtime spawning APIs (never invent API names).
+4. **Verify beyond compilation:** test distinct endpoint/scalar values, a translated origin, non-identity rotation, and post-emission motion; verify fresh readback + live drivers. Validate lookup portability with `python -m unittest discover -s scripts -p "test_*.py" -v`.

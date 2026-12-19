@@ -121,6 +121,20 @@ layouts. A recipe does not automatically make donor-derived bytes
 redistributable. Keep Valve-derived references local and hash-gated, and never
 publish a donor payload or derivative without established rights.
 
+### Cloth-bone vs ragdoll skeleton crash guard
+
+Custom player models that ship dynamic cloth or jiggle chains with bone indices
+higher than the bone count of stock (or other custom) player ragdoll skeletons
+can crash CS2 clients during client-side ragdoll teardown on respawn or
+mid-round model swaps.
+
+- Verify that any custom cloth/simulation chain either stays within the active
+  ragdoll bone-count contract across all player models used on the server or is
+  removed/baked to standard skinned bones when dynamic model swapping is active.
+- Always test rapid death -> ragdoll -> respawn -> model-swap transitions
+  between the ported model and stock CS2 agents on a clean client before
+  clearing the port for multiplayer servers.
+
 Continue with
 [build-validation-and-diagnostics.md](build-validation-and-diagnostics.md) and
 do not claim completion from ModelDoc or PHYS compilation alone.
