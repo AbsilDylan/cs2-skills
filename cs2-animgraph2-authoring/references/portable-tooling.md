@@ -47,9 +47,12 @@ A historical integration observation recorded on 2026-07-17 used Blender
 4.1.1 plus the then-installed CS2 `dmxconvert`, ResourceCompiler, and
 Source2Viewer-CLI for three first-person and three third-person clips. It noted
 56-bone/112-channel viewmodel and 74-bone/148-channel worldmodel data and six
-compiled VNMClips. The repository does not ship that run's raw receipt, so
-treat these figures as a documented observation, not reproducible current-build
-proof. Produce new versioned, non-overwriting receipts before relying on them.
+compiled VNMClips. Later CS2 updates expanded `worldmodel.vnmskel` (for
+example, to 75 bones / 150 channels), so the scripts always derive exact bone
+and channel sets from the installed VPK rather than hardcoding historical
+counts. The repository does not ship that run's raw receipt, so treat these
+figures as a documented observation, not reproducible current-build proof.
+Produce new versioned, non-overwriting receipts before relying on them.
 
 ## 2. Prerequisites
 
@@ -57,8 +60,9 @@ Required tools:
 
 ```text
 Python 3.10+
-Blender 4.1.1 with its bundled bpy/mathutils (recorded/tested version;
-  revalidate any other Blender version)
+Blender 4.1.1+ LTS with its bundled bpy/mathutils (4.1.1 is the historically
+  recorded baseline; revalidate DMX/FBX roundtrip and unit scale on newer
+  4.x/5.x LTS releases before relying on them)
 CS2 Workshop Tools and resourcecompiler
 dmxconvert from the current CS2 game/bin directory
 Source2Viewer-CLI or ValveResourceFormat CLI

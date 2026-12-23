@@ -97,18 +97,39 @@ Exercise each chain independently:
 Render front, side, three-quarter, and rear views. A correct rest pose does not
 validate bind transforms.
 
+### Compiled-pose binary QA
+
+Before launching the game, replay decoded compiled `VNMClip_C` pose keys
+directly onto the compiled `VMDL_C` meshes (all LODs plus dedicated 1P arms) to
+catch defects that rest-pose renders and Blender previews miss:
+
+- **Skull rigidity gate:** transform rigid cranium, face, and jaw vertices into
+  `head_0` local space across extreme head turns, crouch, and raised-arm poses;
+  fail if residual drift exceeds `0.05 SU`.
+- **Nonadjacent self-intersection and floor clearance:** verify zero limb/torso
+  penetrations and clean sole-to-floor (or crouched-hull) clearance across
+  idle, run, crouch, and custom action clips.
+- **Seam normal splits and 1P reticle clearance:** check for shading tears
+  along UV/bodygroup boundaries and confirm 1P sleeves, hands, and proximal arm
+  caps stay outside the central reticle corridor and camera near plane.
+- **Headless multi-angle visual captures:** capture repeatable front, side,
+  rear, three-quarter, and 1P renders (e.g., via headless `Source2Viewer` or
+  equivalent renderer) for deterministic A/B comparison.
+
 ### Compiled-resource audit
 
 Inspect the final VMDL_C for:
 
 - target skeleton and parent hierarchy;
+- procedural `BoneConstraintList` twist/scapula bindings;
+- `LODGroupList` switches and `ao_proxy_capsule_list` shadow proxies;
 - AnimGraph2 graph references;
 - world and first-person mesh choices/masks;
 - material remaps;
-- weapon attachments;
-- bullet hitboxes;
-- physics shapes and markup;
-- non-zero masses and ragdoll joints.
+- weapon and VFX attachments;
+- bullet hitboxes (re-checked after any `head_0` weight edit);
+- editable physics shapes, conical joints, and markup;
+- non-zero masses and articulated ragdoll joints.
 
 ### In-game model validation
 
@@ -172,6 +193,8 @@ Unknown or incompatible redistribution rights must set distribution status to
 | One limb twists about 180 degrees | joints align but axial bases differ | source roll copied by full matrix | use swing-scale and source weights |
 | Removing twist groups changes nothing | groups have zero/negligible weights | wrong diagnosis | inspect bind transforms and weighted groups |
 | Thin thigh, wrist, or ankle | segment dimensions collapse | wrong perpendicular scale | separate longitudinal and volume scale |
+| Bulky or asymmetric body looks waist-pinched or stretched | multi-station widths diverge from raw sculpt | anisotropic fit (`> 1.05x` axis ratio) onto slim donor body | refit with isotropic section transforms, smooth medial leg shift, and unilateral limb isolation |
+| Face or jaw shears during head turns or raised-arm animations | face vertices drift in `head_0` local space (`> 0.05 SU`) | `head_0_TWIST`, `neck_0`, or `clavicle_*` weight bleed above under-chin plane | lock cranium/face/jaw to `head_0 = 1.0`, confine twist/neck weights to neck shaft, recheck head hitbox |
 | Head or torso flips | tiny/reversed source segment | invalid anisotropic transform | inherit uniform transform from healthy anchor |
 | Long black triangles at collar | endpoints use distant anchors | wrong accessory group mapping | remap the whole connected piece to compatible anchor |
 | Gap at head/neck seam | rigid 100/0 boundary stretches | incompatible head/neck transforms | blend seam ring and validate head motion |
@@ -183,6 +206,9 @@ Unknown or incompatible redistribution rights must set distribution status to
 | Floating piece in first person | component follows arm/clavicle | incomplete first-person filtering | inspect connected components, not weights alone |
 | Hand effect exists in third person but not first person | compiled FP mesh/bodygroup omits its components | FP export allowlist assumed weights were sufficient | explicitly include effect objects and materials in FP, exclude them from body-only wrist smoothing, and audit the compiled component count |
 | Wrist twists only in first person | abrupt lower-arm/hand weights under asymmetric pose | rigid wrist boundary in dedicated FP mesh | audit the active skeleton; smooth the FP lower-arm/hand envelope without inventing absent twist bones |
+| 1P forearm/sleeve collapses or shows hollow shoulder hole while 3P is clean | world twist groups remain or shoulder cut is open on FP mesh | `arm_upper_*_TWIST` weights left on `VIEW` arms or uncapped proximal cut | purge `arm_upper_*_TWIST` weights on 1P arms, blend cleanly onto `arm_upper_*`/`arm_lower_*`, and seal proximal cut with recessed watertight cap |
+| Floating VFX artifacts baked into sculpted mesh | jagged non-manifold islands around body | floating VFX left in 3D turnaround inputs | regenerate VFX-free 4-view orthographic turnarounds and author live effects as native `.vpcf` particles on model attachments |
+| Player-attached particle breaks invisibility, blocks 1P view, or cannot re-tint dynamically | persistent system baked in player VMDL `ParticleList` | VMDL-embedded particle lacks per-viewer hiding and runtime CP tinting | expose calibrated model attachments and attach standalone `.vpcf` externally with a dedicated tint CP and `m_nViewModelEffect = "INHERITABLE_BOOL_FALSE"` |
 | Thumb stretches only in a custom weapon pose | stock/custom pose, IK helpers, local phalanx transforms and bind-frame comparison | grip/translation or diagnostic-retarget error before a proven mesh defect | preserve anatomy and original skinning; isolate pose versus mesh before editing either |
 | Fix removes a finger | whole component deleted | symptom hidden by geometry removal | restore anatomy and diagnose pose, bind and weights before any measured geometry correction |
 | Private weapon pose disappears after cosmetic selection | final pawn model path differs from the private-root variant | late appearance assignment overwrote graph selection | route the exact role/model mapping through the appearance resolver with `$cs2-animgraph2-authoring`; preserve the approved mesh |

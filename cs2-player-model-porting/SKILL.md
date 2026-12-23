@@ -18,10 +18,10 @@ Complete and validate a required character port here first before handing its Mo
 
 | Phase or repair focus | Reference |
 |---|---|
-| Source classification, inventory, canonical target extraction, semantic mapping, axes & scale | [source-classification-and-target-contract.md](references/source-classification-and-target-contract.md) |
-| Bind transforms, weight repair, seams, accessories, 1P player-body/sleeve geometry | [retargeting-skinning-and-geometry.md](references/retargeting-skinning-and-geometry.md) |
-| Character materials, player ModelDoc wiring, bullet hitboxes, ragdoll physics, cloth-bone crash guard | [materials-modeldoc-and-physics.md](references/materials-modeldoc-and-physics.md) |
-| Deterministic builds, static/compiled/in-game QA, reporting, symptom diagnosis | [build-validation-and-diagnostics.md](references/build-validation-and-diagnostics.md) |
+| Source classification, unrigged/high-poly sculpt intake, canonical 3-skeleton contract, semantic mapping, axes & scale | [source-classification-and-target-contract.md](references/source-classification-and-target-contract.md) |
+| Bind transforms, proportion-preserving fitting, skull rigidity, weight repair, seams, accessories, sealed 1P arms | [retargeting-skinning-and-geometry.md](references/retargeting-skinning-and-geometry.md) |
+| Character materials, ModelDoc runtime & external VFX attachments, bullet hitboxes, native editable ragdolls, cloth safety | [materials-modeldoc-and-physics.md](references/materials-modeldoc-and-physics.md) |
+| Deterministic builds, static/compiled-pose binary QA, reporting, symptom diagnosis | [build-validation-and-diagnostics.md](references/build-validation-and-diagnostics.md) |
 
 For a complete port, read all four in order; for a focused repair, read the matching reference plus [build-validation-and-diagnostics.md](references/build-validation-and-diagnostics.md).
 
@@ -35,21 +35,21 @@ CS2 Workshop Tools (`resourcecompiler.exe`), Blender (with SourceIO / DMX / FBX 
 1. **Authorized inputs only:** record creator, source, license, and redistribution status; mark unresolved rights `blocked` and refuse public artifact handoff.
 2. **Read-only originals & private addon paths:** hash every untouched input; never overwrite base-game files or Valve global paths; keep extracted Valve references local (never commit/publish stock skeletons, textures, or donor PHYS payloads).
 3. **Untrusted-file safety:** disable Blender embedded script auto-execution on untrusted `.blend` files and review scripts before running.
-4. **Exact canonical skeleton:** extract from the current installed CS2 build—never redraw by eye or hardcode historical bone/hitbox/mass counts as permanent truth.
-5. **Preserve skinning & measure A/B:** keep source skinning unless evidence proves it unusable; change one hypothesis at a time; never hide anatomical defects by deleting expected visible geometry.
+4. **Exact canonical 3-skeleton contract:** extract the full render skeleton (including procedural `BoneConstraintList` twist/scapula bones), `WORLD` animation skeleton, and `VIEW` 1P skeleton from the current installed CS2 build—never redraw by eye or hardcode historical bone/hitbox/mass counts as permanent truth.
+5. **Preserve proportions, skinning & skull rigidity:** keep source skinning unless evidence proves it unusable; change one hypothesis at a time; never anisotropically squash bulky silhouettes (`> 1.05x` axis distortion) or delete expected anatomy; lock cranium/jaw/face rigidly to `head_0 = 1.0` so `head_0_TWIST` cannot shear faces during turns or arm raises; purge world-only `arm_upper_*_TWIST` weights on sealed dedicated 1P arms.
 6. **Fail closed on structural errors:** reject undeclared bones, unweighted vertices, `> 4` weights/vertex, unnormalized/non-finite weights, or unexpected topology changes.
-7. **Guard cloth bones against ragdoll teardown crashes:** ensure custom cloth/jiggle bone indices never exceed the bone count of any active player model's ragdoll skeleton during dynamic model swaps or respawns (see [materials-modeldoc-and-physics.md](references/materials-modeldoc-and-physics.md)).
-8. **Inspect compiled `VMDL_C` & test real states:** validate stress poses, 1P/3P, bullet traces, death ragdolls, and clean Workshop client delivery before declaring success.
+7. **Guard cloth bones & externalize dynamic player VFX:** ensure custom cloth/jiggle bone indices never exceed the bone count of any active player model's ragdoll skeleton during dynamic model swaps or respawns; keep persistent tintable or 1P-sensitive player VFX outside player VMDL `ParticleList` by exposing calibrated attachments instead (see [materials-modeldoc-and-physics.md](references/materials-modeldoc-and-physics.md)).
+8. **Inspect compiled `VMDL_C` & test real states:** run compiled-pose binary QA across LODs, stress poses, 1P/3P, bullet traces, native death ragdolls, and clean Workshop client delivery before declaring success.
 
 ## 8-Step Porting Workflow
 
-1. **Classify & inventory** untouched source files, rig, weights, materials, axes, and provenance.
-2. **Extract & hash** a current official CS2 player model contract locally.
-3. **Build semantic rig profile** and normalize orientation/scale.
-4. **Retarget bind geometry** via measured full-matrix or swing-scale transform.
-5. **Repair weights, seams, accessories**, and dedicated 1P sleeve/body geometry.
-6. **Author materials & ModelDoc**, wiring current world/UI/view graphs, canonical attachments, bullet hitboxes, ragdoll PHYS (with non-zero masses + joints), and safe cloth bone bounds.
-7. **Build deterministically** and audit both editable `VMDL` and compiled `VMDL_C`.
+1. **Classify & inventory** untouched source files (including unrigged/high-poly sculpt turnarounds and PBR maps), rig, weights, materials, axes, and provenance.
+2. **Extract & hash** a current official CS2 player model contract locally (render/`WORLD`/`VIEW` skeletons, `BoneConstraintList`, `ao_proxy_capsule_list`, graphs, attachments, hitboxes, physics).
+3. **Build semantic rig profile** and normalize orientation/scale (or decimate high-poly sculpts into feature-protected LOD0–LOD2 + 1P arms).
+4. **Retarget bind geometry** via measured full-matrix, swing-scale, or isotropic proportion-preserving fitting.
+5. **Repair weights, seams, accessories, skull rigidity**, and watertight sealed 1P sleeve/arm geometry.
+6. **Author materials & ModelDoc**, wiring `LODGroupList`, `BoneConstraintList`, `ao_proxy_capsule_list`, current world/UI/view graphs, canonical + VFX attachments, bullet hitboxes, editable native ragdoll physics (`PhysicsShapeList` + `PhysicsJointConical` + `CPhysicsBodyGameMarkupData`), and safe cloth bone bounds.
+7. **Build deterministically** and audit editable `VMDL`, compiled `VMDL_C`, and compiled-pose binary QA across LODs and 1P/3P clips.
 8. **Validate in-game** (source vs final renders, stress poses, 1P/3P, firearm hitboxes, death ragdoll + model-swap respawn stability, clean Workshop VPK) and emit the machine-readable evidence report.
 
 ## Completion Gate

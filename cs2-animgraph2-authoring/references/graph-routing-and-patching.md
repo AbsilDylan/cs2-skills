@@ -269,6 +269,44 @@ observer join/reconnect
 The custom world held-object VMDL must be tested separately for attachment,
 origin, scale, and dropped state.
 
+### Non-bipedal / floating locomotion and crouched hull clearance
+
+Floating, levitating, or legless player silhouettes break visually when driven
+by stock bipedal stride cycles and ground-snapping foot IK.
+
+1. **Replace locomotion child slots across active weapon categories:** override
+   the relevant `worldmodel_locomotion` variations (for example knife, pistol,
+   and rifle categories used by the role) with custom standing/crouched hover
+   and directional glide clips authored on `worldmodel.vnmskel`.
+2. **Strip `FootIK` nodes from derived parent world graphs:** stock player world
+   graphs apply foot-plant IK that bends lower legs and pins phantom heels to
+   world geometry even when custom locomotion clips float off the floor. Remove
+   or bypass `FootIK` nodes in the private floating world graph family while
+   keeping `wpnHand_L/R` IK intact.
+3. **Validate crouched hull and vent clearance:** CS2's crouched player hull is
+   `54 SU` tall (and typical map vents are `56–60 SU` high). Verify both static
+   crouched hover clips and directional speed blends against the compiled
+   `VMDL_C`: keep the crouched floating silhouette within `<= ~52 SU` max Z and
+   `>= 2 SU` min Z (for example using a forward-pitched diving posture) with
+   zero nonadjacent self-intersections and clean standing-to-crouched blends.
+
+### Modular upper-body ability overlays and secondary 1P variants
+
+For rosters with multiple custom characters or special abilities sharing the
+canonical CS2 skeleton, compose animations orthogonally as
+`canonical skeleton x locomotion profile x modular upper-body ability subgraph`:
+
+- **Zero pelvis/leg mask weight for mobile actions:** author custom upper-body
+  actions as overlays with `pelvis` and lower-limb bone-mask weights set to
+  `0.0` so players can move, crouch, or hover seamlessly while playing the
+  action without duplicating locomotion trees per action.
+- **Separate 1P graphs for alternate held-item variants:** when a character or
+  ability equips an alternate weapon/item variant alongside standard equipment,
+  route it through a dedicated private 1P `hudmodel` variation/graph rather
+  than overwriting the shared default variation, and verify that server ability
+  triggers align with anticipation/release frames while recovery stays
+  non-blocking.
+
 ## 6. Source Graph Editing
 
 Editable graph source is the preferred route.
@@ -539,6 +577,10 @@ Before packaging, verify:
 - [ ] viewmodel clips use the first-person skeleton;
 - [ ] worldmodel clips use the full-character skeleton;
 - [ ] weapon/action and locomotion/category third-person branches are covered;
+- [ ] non-bipedal/floating world graphs strip `FootIK` and stay within crouched
+      hull clearance (`<= ~52 SU` max Z, `>= 2 SU` min Z) across blends;
+- [ ] mobile upper-body ability overlays use `0.0` pelvis/leg mask weight and
+      keep alternate held-item 1P variants isolated;
 - [ ] final `wpnHand_L/R` IK topology remains valid;
 - [ ] every action has one canonical clip path;
 - [ ] long actions map every transition to an observed client signal and an

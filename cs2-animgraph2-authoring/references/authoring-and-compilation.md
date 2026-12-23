@@ -250,10 +250,35 @@ Keying a parent does not automatically key every child. Select the complete
 required pose-bone set before inserting transforms, or use a deterministic
 export script that samples every expected channel per frame.
 
-Do not hardcode a historical bone or channel count. Some observed viewmodel
-builds used 56 bones and 112 position/orientation channels, but the current
-installed skeleton is the authority. Derive the expected set and fail the build
-when exported names or counts differ.
+Do not hardcode a historical bone or channel count. Observed builds have used
+56 bones / 112 channels on `viewmodel.vnmskel`, while `worldmodel.vnmskel`
+expanded from 74 bones / 148 channels in earlier builds to 75 bones / 150
+channels in newer builds. The currently installed skeleton is always the
+authority: derive the expected bone set and fail the build when exported names
+or counts differ.
+
+### External motion-tool roundtrips (physics-assisted keyframing)
+
+When authoring full-body 3P locomotion or custom action clips in an external
+motion tool (such as Cascadeur or MotionBuilder) before compiling through
+Blender:
+
+1. Export a skinned canonical `WORLD` FBX from the exact current target
+   skeleton with untouched bind transforms, bone names, and hierarchy.
+2. Author and bake poses/cycles in the external tool without renaming bones,
+   inserting leaf bones, or editing rest-pose bone lengths.
+3. Import the baked FBX keys back onto the canonical Blender control/export
+   rig, verifying zero armature object transforms and zero edit-bone rest drift.
+4. Gate every exported action quantitatively before compiling:
+   - verify bone-length/matrix drift stays near zero relative to bind;
+   - verify exact loop closure (`0 deg` / continuous seam velocity) on looping
+     cycles (`idle`, `walk`, `run`, `hover`, `crouch_move`);
+   - keep `wpnHand_L/R` tracking error `<= 0.01 SU` whenever held-item helpers
+     are active;
+   - replay decoded compiled `VNMClip_C` keys against the actual compiled
+     `VMDL_C` to confirm zero nonadjacent self-intersections, clean floor and
+     crouched-hull clearance, and rigid face preservation (`< 0.05 SU` drift in
+     `head_0` local space).
 
 ### DMX frame
 

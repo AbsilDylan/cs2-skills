@@ -101,6 +101,23 @@ Transforms for adjacent bones must agree at shared joints. Test elbow, knee,
 wrist, ankle, neck, and finger boundaries. A model can have correct bone names
 and weights yet tear because neighboring bind transforms disagree.
 
+### Proportion-preserving fitting for bulky or asymmetric bodies
+
+When fitting an unrigged or non-humanoid character (wide-hipped, heavy torso,
+thick legs, or oversized asymmetric arms) onto the canonical CS2 skeleton, do
+not anisotropically squash the mesh to hug a slim stock donor body. Non-uniform
+torso or leg compression pinches waists, stretches abdominal polygons, and
+destroys the intended silhouette.
+
+- Keep local section transforms nearly isotropic (`max axis scale ratio <= 1.05x`).
+- When stance widths differ, align legs with smooth medial translation rather
+  than scaling thigh cross-sections horizontally.
+- For asymmetric characters (e.g., an oversized shoulder or asymmetric limb),
+  isolate unilateral limb transforms and weight transfer from the opposite side
+  so mirrored stock templates do not drag or average the asymmetric silhouette.
+- Audit multi-station widths and depths (head, shoulders, chest, waist, pelvis,
+  thighs, calves) directly against the untouched raw sculpt before exporting.
+
 ## Phase 7: repair skin weights
 
 After retargeting, require:
@@ -128,6 +145,25 @@ Do not delete every `TWIST`, `ROLL`, or helper group by name.
 
 An unchanged defect after removing twist groups usually means the real problem
 is bind roll or transform selection.
+
+### Skull rigidity and `head_0_TWIST` bleed guard
+
+`head_0_TWIST` is a procedural half-rotation neck-twist bone driven by ModelDoc
+`BoneConstraintList`. Even small weights from `head_0_TWIST`, `neck_0`,
+`spine_3`, `clavicle_*`, or `arm_upper_*` bleeding onto the chin, jaw, cheeks,
+or rigid facial/head features will visibly shear or warp the face during head
+turns, crouches, and raised-arm poses.
+
+- Lock the entire cranium, face, jaw, and rigid head attachments strictly to
+  `head_0 = 1.0` above the anatomical under-chin neck plane.
+- Restrict `head_0_TWIST` and `neck_0` weights strictly to the cylindrical neck
+  shaft below the jaw.
+- Quantitatively verify skull rigidity on the compiled model by replaying
+  extreme head yaw/pitch/roll, crouch, and arm-raise poses and transforming
+  face/jaw vertices into `head_0` local space: require residual drift `< 0.05 SU`
+  (`0.000 SU` on locked facial surfaces).
+- Re-audit head and neck hitboxes after tightening `head_0` weights: expanding
+  head-bone coverage can widen auto-fitted head hitbox capsules.
 
 ### Abrupt rigid boundaries
 
@@ -207,6 +243,13 @@ Create an explicit policy for every non-canonical feature. Typical fallbacks:
 Delete by connected component with assertions, not merely by object name. A
 single object can mix a removable rope or weapon with valid hair or armor.
 
+For dynamic trailing or energy accessories (ropes, chains, beams, ribbons),
+prefer calibrated model attachments on the canonical body driven by native
+Source 2 particles/ropes (`$source2-particle-authoring`) rather than fragile
+multi-bone custom cloth/jiggle chains. This eliminates inter-model ragdoll
+teardown crashes and self-clipping while keeping motion crisp across every
+weapon state.
+
 Record expected vertex and polygon deltas for every declared removal. Preserve
 the untouched source and fail if its topology changes, or if working/final
 topology differs from the declared operation instead of silently deleting a
@@ -244,6 +287,24 @@ opaque DCC viewport does not prove the compiled in-game material result.
 To identify a floating first-person fragment, move the camera through another
 instance of the world model. If the same fragment remains visible, repair the
 world geometry or proximity behavior rather than only the first-person mesh.
+
+### Seal proximal arm cuts and purge world-only twist weights
+
+When deriving dedicated 1P arms (`firstperson_arms`) from a full-body 3P mesh:
+
+- **Seal the proximal cut:** close the open shoulder/upper-arm boundary with a
+  recessed watertight cap mesh (mapped to an opaque interior material) so wide
+  FOVs, inspect poses, or aggressive custom swings never expose hollow sleeves
+  or backface gaps.
+- **Purge `arm_upper_*_TWIST` weights on `VIEW` arms:** the compact 1P
+  viewmodel skeleton does not drive world upper-arm twist constraints the same
+  way as the 3P render skeleton. Leftover `arm_upper_*_TWIST` weights can
+  collapse or pinch 1P sleeves/forearms; redistribute them cleanly onto
+  `arm_upper_*` / `arm_lower_*` and renormalize.
+- **Verify reticle and near-plane clearance:** inspect compiled `VIEW` playback
+  at real game FOV (`viewmodel_fov 68` at 16:9) to confirm neither hands,
+  sleeves, nor the proximal arm cap enter the central reticle corridor or clip
+  the camera near plane.
 
 ### Repair wrist twist in a compact first-person skeleton
 

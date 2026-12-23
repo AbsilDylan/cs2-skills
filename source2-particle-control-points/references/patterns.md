@@ -1,5 +1,14 @@
 # Native CP authoring and verification patterns
 
+## Contents
+
+- [Two-endpoint beam or tether](#two-endpoint-beam-or-tether)
+- [Distance driving width, density or actual brightness](#distance-driving-width-density-or-actual-brightness)
+- [Vector data and orientation](#vector-data-and-orientation)
+- [Native writers and ownership](#native-writers-and-ownership)
+- [Children: group, source and destination are different](#children-group-source-and-destination-are-different)
+- [Animation and attachments](#animation-and-attachments)
+
 ## Two-endpoint beam or tether
 
 For “a beam between the hand and the target”, assign independently driven endpoint poses after inspecting the chosen graph. CP0/CP1 is one possible contract; CP1/CP2 is equally legitimate. Keep the real hand/weapon attachment and target driver separate from any derived distance/tint data channels.
@@ -62,6 +71,8 @@ For “brighter”, select the actual appearance control: alpha/transparency, RG
 ## Vector data and orientation
 
 For CP-driven tint, declare the input range. A real CS2 `C_OP_RemapCPtoVector` example uses `m_nCPInput=16`, `m_nFieldOutput=6`, `m_vInputMax=[255,255,255]`, `m_vOutputMax=[1,1,1]`. This is an observed scaling pattern, not a rule that all CP colors use bytes. Inspect `m_nSetMethod` and `ParticleSetMethod_t`: replacing, scaling an initial value and scaling the current value can accumulate differently over successive updates.
+
+For player-attached socket effects, bind `CP0` to a calibrated ModelDoc attachment (`PATTACH_POINT_FOLLOW`) so `CP0` supplies both live world position and local orientation basis, and dedicate a separate data CP (such as `CP1`) solely to runtime vector parameters (for example RGB `[0..255]` tinting) without overloading it as a spatial endpoint. Keep owner-view suppression (`m_nViewModelEffect = "INHERITABLE_BOOL_FALSE"` plus runtime owner filtering) explicit in the delivery contract rather than embedding persistent effects inside a player VMDL's `ParticleList`.
 
 For “eject in the barrel's direction”, position alone is insufficient. Establish the real model attachment basis, transform selection and relative-direction consumer. Compare an asymmetric direction before/after rotating the attachment, with a translated origin to expose accidental position addition. Do not substitute subtraction of two endpoints for an orientation contract unless the requested effect is explicitly aim-derived.
 

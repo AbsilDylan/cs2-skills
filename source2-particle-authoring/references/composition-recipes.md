@@ -8,6 +8,8 @@
 - [Real model fragments: geometry and scale contract](#real-model-fragments-geometry-and-scale-contract)
 - [Animated mesh swarms: choreography and playback](#animated-mesh-swarms-choreography-and-playback)
 - [Attraction or orbiting detail: explicit force target](#attraction-or-orbiting-detail-explicit-force-target)
+- [Player-attached socket effects: external attachment, tinting and 1P safety](#player-attached-socket-effects-external-attachment-tinting-and-1p-safety)
+- [Multi-plane normal-aligned effects: depth without flat billboards](#multi-plane-normal-aligned-effects-depth-without-flat-billboards)
 - [Requests outside these examples](#requests-outside-these-examples)
 
 Use these as concrete authoring starting points, then select the native classes
@@ -162,6 +164,59 @@ native rotation/path/force components for the requested trajectory rather than
 renaming an attracted cloud “spiral.” `C_OP_RandomForce` and noise forces are
 separate motion choices; preserving their native inputs does not prove their
 sampling or integration behavior.
+
+## Player-attached socket effects: external attachment, tinting and 1P safety
+
+For persistent effects mounted on a player model, keep the particle system
+**external to the player VMDL** whenever runtime color tinting, per-viewer 1P
+suppression, or clean teardown during state/visibility changes is required.
+Expose calibrated named attachments in ModelDoc instead of baking persistent
+emitters into the player's `ParticleList`.
+
+Candidate composition:
+
+1. **Tintable neutral textures:** author neutral white linear RGBA sprites
+   (`RGB = 255, 255, 255` with smooth alpha falloff) when particle color drives
+   the final hue cleanly across variants.
+2. **Additive rendering and 1P safety:** for luminous overlays, render with
+   `C_OP_RenderSprites` using
+   `m_nOutputBlendMode = "PARTICLE_OUTPUT_BLEND_MODE_ADD"`. On 3P player-bound
+   systems, set `m_nViewModelEffect = "INHERITABLE_BOOL_FALSE"` on
+   `CParticleSystemDefinition` and filter owner visibility in game code so
+   attached 3P sprites do not obstruct the local 1P camera.
+3. **Socket tracking and spin without banned initializers:** anchor persistent
+   particles to `CP0` via `C_OP_PinParticleToCP` (or `C_OP_PositionLock`).
+   Initialize rotation roll with `C_INIT_InitFloat` (`m_nOutputField` targeting
+   the roll scalar attribute, e.g., `5`—never the CS2-refused
+   `C_INIT_RandomRotation`) and update angular motion with `C_OP_SpinUpdate`.
+4. **Runtime RGB tinting via a dedicated data CP:** remap an external data CP
+   (such as `CP1` RGB `[0..255]`) into particle color (`m_nFieldOutput = 6`,
+   `m_vInputMax = [255, 255, 255]`, `m_vOutputMax = [1, 1, 1]`) via
+   `C_OP_RemapCPtoVector`, keeping data CPs separate from spatial endpoints.
+
+## Multi-plane normal-aligned effects: depth without flat billboards
+
+A single `PARTICLE_ORIENTATION_SCREEN_ALIGNED` billboard or single flat quad
+placed inside a recessed opening or oriented surface looks papery and breaks at
+oblique viewing angles.
+
+Author a **multi-plane depth-offset stack** oriented to the attachment normal:
+
+1. **Normal-aligned layers:** render planar core/ring children with
+   `C_OP_RenderSprites` set to
+   `m_nOrientationType = "PARTICLE_ORIENTATION_ALIGN_TO_PARTICLE_NORMAL"`.
+   Align particle normals to `CP0`'s orientation basis (using
+   `C_INIT_NormalAlignToCP` with `m_transformInput` / `m_nControlPointAxis`, or
+   `C_INIT_InitVec` targeting the normal vector attribute `21`, locked across
+   owner motion with `C_OP_NormalLock` or `C_OP_PositionLock` with
+   `m_bLockRot = true`—query exact field defaults on the target schema).
+2. **Depth-offset parallax and two-sided visibility:** stagger layers slightly
+   along the attachment's `+/-forward` axis for real parallax. When an opening
+   is visible from both sides, pair opposing `+forward` and `-forward`
+   normal-aligned planes so the effect does not vanish from behind.
+3. **Volumetric break-up:** add sparse secondary particles drifting along the
+   attachment axis so side and oblique camera views read as volume rather than
+   stacked cards.
 
 ## Requests outside these examples
 

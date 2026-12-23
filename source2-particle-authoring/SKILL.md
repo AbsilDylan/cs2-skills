@@ -12,7 +12,7 @@ Turn visual intent into editable native CS2 assets: a root `.vpcf`, child system
 | Need | Reference |
 |---|---|
 | Composition, quality tiers, particle population budgets | [planning.md](references/planning.md) |
-| Smoke, fire, beam, model-fragment, animated-mesh swarm, attraction recipes | [composition-recipes.md](references/composition-recipes.md) |
+| Smoke, fire, beam, model-fragment, animated-mesh swarm, attraction, player-attached & multi-plane recipes | [composition-recipes.md](references/composition-recipes.md) |
 | Native VPCF syntax/provider distinctions & common pitfalls | [native-contracts.md](references/native-contracts.md) |
 | What bundled data and native checks actually prove | [evidence-map.md](references/evidence-map.md) |
 | Manual compilation/validation handoff | [delivery.md](references/delivery.md) |

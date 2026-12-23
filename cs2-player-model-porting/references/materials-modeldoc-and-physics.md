@@ -52,13 +52,16 @@ or divergent seam weights even when the material is fully opaque.
 Derive the exact structure from a current official player model. The editable
 VMDL normally needs equivalents of:
 
-- `RenderMeshList`;
+- `RenderMeshList` and `LODGroupList` (`LOD0 / LOD1 / LOD2` + dedicated 1P arms);
 - ordered bodygroups for third- and first-person choices;
 - `MaterialGroupList` and remaps;
+- `BoneConstraintList` (procedural twist and scapula constraints matching the
+  current official player skeleton);
 - `AttachmentList`;
 - `HitboxSetList`;
-- `PhysicsShapeList`;
-- `GameDataList` with physics body markup;
+- `PhysicsShapeList` and `PhysicsJointList`;
+- `GameDataList` with physics body markup (`CPhysicsBodyGameMarkupData`) and
+  ambient-occlusion shadow proxies (`ao_proxy_capsule_list`);
 - `NmSkeletonList`;
 - `AnimGraph2List`.
 
@@ -73,6 +76,19 @@ runtime `weapon_type` routing belongs to `$cs2-animgraph2-authoring`.
 Preserve canonical weapon attachments such as the weapon pivot, weapon bone,
 and left/right hand attachments. Verify their compiled parent hierarchy.
 
+### External player-attached VFX vs embedded `ParticleList`
+
+Avoid embedding persistent cosmetic or ability particle systems directly in a
+player model's `ParticleList` whenever the effect requires dynamic runtime
+color tinting (e.g., `CP1` RGB), owner-only 1P suppression, or clean removal
+during visibility/state toggles. Embedded `ParticleList` systems are harder to
+suppress per-viewer or re-tint at runtime.
+
+Instead, expose calibrated named attachments in `AttachmentList` (bound to the
+target canonical bone with explicit local axes) and spawn standalone `.vpcf`
+systems externally onto those attachments (see `$source2-particle-authoring`
+and `$source2-particle-control-points`).
+
 ## Phase 13: add bullet hitboxes
 
 Physics shapes are not bullet hitboxes. Add the current official player hitbox
@@ -82,6 +98,9 @@ Cover head, neck, torso, pelvis, arms, hands, thighs, lower legs, and feet as
 defined by the current official reference. Audit the compiled VMDL_C to confirm
 that the hitbox set survived compilation.
 
+Re-verify compiled head and neck hitbox bounds after any `head_0` / neck weight
+repair: tightening rigid skull weights can alter auto-fitted head capsules.
+
 Typical symptom of missing hitboxes: the character renders and animates, and
 melee may still interact, but firearm traces pass through it.
 
@@ -90,36 +109,29 @@ melee may still interact, but firearm traces pass through it.
 Treat these as four independent layers:
 
 1. bullet hitbox set;
-2. editable physics shapes;
-3. shape-to-bone gameplay markup;
-4. compiled PHYS bodies with non-zero masses and joints.
+2. editable physics shapes (`PhysicsShapeList`);
+3. conical ragdoll joints (`PhysicsJointList` -> `PhysicsJointConical`) and
+   shape-to-bone gameplay markup (`CPhysicsBodyGameMarkupData`);
+4. compiled PHYS bodies with non-zero masses and articulated joints.
 
 ModelDoc can compile visible physics shapes while producing zero masses or no
 joints. The resulting player may remain standing after death and then vanish.
 
-First reproduce the current contract in editable project-owned ModelDoc and
-physics sources. If ResourceCompiler still cannot emit the required PHYS
-payload, completion is blocked. A current official humanoid may still be used
-locally as a diagnostic reference only:
+**Preferred native editable path:** reproduce the articulated ragdoll directly
+in editable project-owned ModelDoc using `PhysicsShapeList` capsules/hulls,
+`PhysicsJointConical` joint limits/friction, and `CPhysicsBodyGameMarkupData`
+(plus explicit density/surface properties). `resourcecompiler.exe` compiles
+this pure editable setup directly into real non-zero-mass articulated PHYS
+bodies with joints—no donor-PHYS byte copying is required and the output is
+fully reproducible and redistributable.
 
-1. hash the exact reference build and compare skeleton/body compatibility;
-2. compile the custom model normally;
-3. run an experimental PHYS transformation only when a separately reviewed,
-   project-local tool declares exact input hashes, an exact-build guard, a
-   machine-readable operation manifest, output hashes, and rollback; never
-   modify the base-game resource;
-4. re-audit body count, non-zero masses, total mass, joints, markup, and shapes;
-5. test death while observing the player in third person;
-6. label the result `experimental-diagnostic`; it cannot satisfy the completion
-   gate or enter a release artifact without a separately proven editable or
-   reviewed reproducible pipeline and permitted provenance;
-7. keep distribution status `blocked` unless the final artifact is generated
-   from redistributable inputs and its provenance permits publication.
-
-Do not copy a compiled PHYS block between incompatible skeletons or body
-layouts. A recipe does not automatically make donor-derived bytes
-redistributable. Keep Valve-derived references local and hash-gated, and never
-publish a donor payload or derivative without established rights.
+**Diagnostic fallback note:** only if a specific CS2 update temporarily breaks
+native editable PHYS emission, completion is blocked for release until editable
+compilation is restored. A hash-gated, local-only official reference comparison
+may still be used strictly as an offline `experimental-diagnostic` check
+(keeping distribution status `blocked`, never modifying base-game files, and
+never copying or redistributing Valve donor PHYS payloads across incompatible
+skeletons or into release artifacts).
 
 ### Cloth-bone vs ragdoll skeleton crash guard
 

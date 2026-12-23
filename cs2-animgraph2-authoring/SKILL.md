@@ -30,8 +30,8 @@ Do not assume Source 1 viewmodel isolation—current CS2 unifies character and w
 |---|---|
 | Greenfield `CNmGraphDocument` authoring, deterministic IR, compiler profiling, L0 fixture, typed controls | [source-graph-authoring.md](references/source-graph-authoring.md) |
 | Bundled manifest, stock extraction, Blender 1P/3P rigs, DMX/VNMClip pipeline, safe staging, receipts | [portable-tooling.md](references/portable-tooling.md) |
-| Model/clip contracts, skeleton choice, editable VNMClip docs, ResourceCompiler behavior | [authoring-and-compilation.md](references/authoring-and-compilation.md) |
-| Proxy identity, private graph families, 1P/3P routing, IK, long actions, sentinels, guarded binary transforms | [graph-routing-and-patching.md](references/graph-routing-and-patching.md) |
+| Model/clip contracts, skeleton choice, external motion roundtrips, editable VNMClip docs, ResourceCompiler behavior | [authoring-and-compilation.md](references/authoring-and-compilation.md) |
+| Proxy identity, private graph families, 1P/3P routing, floating locomotion, ability overlays, IK, long actions, sentinels, guarded binary transforms | [graph-routing-and-patching.md](references/graph-routing-and-patching.md) |
 | Packer roots, clean-client delivery, VData identity, prediction-safe server integration, runtime diagnosis | [workshop-runtime-and-debugging.md](references/workshop-runtime-and-debugging.md) |
 | Misaligned weapons, cosmetic agent overrides, secondary roots, hand fitting, charge/rotor, muzzle & audio | [weapon-presentation-contracts.md](references/weapon-presentation-contracts.md) |
 

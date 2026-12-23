@@ -70,11 +70,18 @@ sample `Motion` animation.
 A sample animation proves that skinning exists. CS2 AnimGraph2 still drives the
 final model.
 
-### Static or unusably rigged model
+### Static, unrigged, or high-poly AI-sculpt model
 
-Treat this as a new rigging task. Fit the mesh to a compatible canonical body,
-transfer or paint weights, and validate every major articulation. Do not present
-automatic weights as a simple conversion.
+Treat unrigged or multi-million-triangle sculpts (including image-to-3D / multiview AI outputs) as a new rigging and LOD authoring task rather than a simple conversion.
+
+1. **Turnaround and sculpt-intake hygiene (when generating or selecting 3D sculpts):**
+   - Provide clean 4-view orthographic turnarounds (front, back, left, right) on a flat neutral grey background with diffuse, shadowless lighting and identical sole-aligned scale across all four views.
+   - Match the target A-pose arm drop, gentle elbow bend, and trunk-to-leg ratio; keep hands and loose sleeves clear of the pelvis and thighs so automated or transferred weights do not weld wrists to legs.
+   - Keep **zero floating VFX** (energy arcs, flames, smoke, or detached particles) in the 3D sculpt input. Baked VFX creates jagged silhouette spikes and non-manifold triangles; author live effects separately as native `.vpcf` particles bound to calibrated model attachments.
+2. **Feature-protected decimation and PBR map hygiene:**
+   - Decimate high-poly sculpts into explicit `LOD0 / LOD1 / LOD2` meshes plus dedicated 1P arms while protecting key topological features (facial landmarks, open cutouts, thin extremities, and UV-seam normals).
+   - Inspect baked PBR maps before VMAT authoring: verify albedo is delight/shadow-free, check roughness/metalness channel layout, and confirm whether the normal map uses DirectX (`-Y`) or OpenGL (`+Y`) green-channel convention so lighting does not invert in Source 2.
+3. **Rig and validate every articulation:** fit the decimated mesh without distorting proportions, transfer/paint weights with explicit skull-rigidity and twist-bone rules, and verify every articulation under real compiled clips. Do not present raw automatic weights as production-ready.
 
 ## Phase 2: inventory the source
 
@@ -100,14 +107,19 @@ These images are the geometric reference, not merely presentation renders.
 
 Extract from a current official CS2 player model:
 
-- worldmodel skeleton resource;
-- viewmodel skeleton resource when required;
+- **full render skeleton** (typically ~91 bones in modern CS2 player models: animated deform bones plus ~15 procedural helper/twist bones such as `head_0_TWIST`, `arm_upper_*_TWIST`, `arm_lower_*_TWIST/TWIST1`, `scapula_*`, and `leg_upper_*_TWIST`);
+- **procedural `BoneConstraintList`** driving those twist and scapula bones natively in ModelDoc;
+- **worldmodel animation skeleton** (`worldmodel.vnmskel`, commonly 75 animated bones / 150 channels on modern builds—verify exact counts on the installed build);
+- **viewmodel 1P skeleton** (`viewmodel.vnmskel`, commonly 56 bones on modern builds, which omits world upper-arm twist constraints);
 - world, UI, and view AnimGraph2 references;
 - skeleton hierarchy and model-space bind transforms;
-- bodygroup ordering and mesh masks;
-- attachment names and parent bones;
+- `LODGroupList`, bodygroup ordering, and mesh masks;
+- attachment names, parent bones, and local axes;
+- `ao_proxy_capsule_list` (ambient-occlusion shadow capsules, typically 20 capsules on stock player models);
 - hitbox set;
-- physics shapes, body markup, compiled masses, and joints.
+- editable physics shapes, conical joint limits, body markup, compiled masses, and joints.
+
+Keep the three skeletons strictly distinct in your tooling: render meshes carry the full render skeleton (including constraint-driven twist/scapula bones on 3P), 3P `VNMClip` files target `worldmodel.vnmskel`, and 1P `VNMClip` files plus dedicated 1P arms respect the compact `viewmodel.vnmskel` contract.
 
 Reconstruct the target armature exactly. Preserve bone names, parentage, model
 space transforms, and required helper or attachment bones even when the custom
